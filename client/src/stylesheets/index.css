@@ -236,4 +236,141 @@ button:focus-visible {
     gap: 20px;
 }
 
+.welcome-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    padding: 2rem;
+}
 
+.welcome-card {
+    max-width: 500px;
+    width: 100%;
+    background: white;
+    border-radius: 28px;
+    box-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    text-align: center;
+    transition: transform 0.2s ease;
+}
+
+.brand-header {
+    background: #ff3900;
+    padding: 2rem 1.5rem;
+    color: white;
+}
+
+.brand-header h1 {
+    margin: 0;
+    font-size: 2.5rem;
+    letter-spacing: -0.5px;
+}
+
+.brand-header p {
+    margin: 0.5rem 0 0;
+    opacity: 0.9;
+    font-size: 0.9rem;
+}
+
+.welcome-content {
+    padding: 2rem 1.8rem 2rem;
+}
+
+.welcome-greeting {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.welcome-sub {
+    color: #5e5e66;
+    margin-bottom: 2rem;
+    font-size: 0.9rem;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 1rem;
+}
+
+.action-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.action-buttons button {
+    width: 100%;
+    padding: 0.75rem;
+    font-weight: 600;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background-color: #f1f3f5;
+    border: 1px solid #e2e6ea;
+    color: #1a1a1a;
+}
+
+.action-buttons button:first-child {
+    background-color: #ff3900;
+    color: white;
+    border: none;
+}
+
+.action-buttons button:first-child:hover {
+    background-color: #e03500;
+}
+
+.action-buttons button:hover {
+    background-color: #ff3900;
+    color: white;
+    border-color: #ff3900;
+}
+
+.guest-btn {
+    background-color: transparent !important;
+    border: 1px solid #d4d8dd !important;
+}
+
+.guest-btn:hover {
+    background-color: #ff3900 !important;
+    border-color: #ff3900 !important;
+}
+
+hr {
+    margin: 1.8rem 0 1rem;
+    border: none;
+    border-top: 1px solid #edf0f2;
+}
+
+.footer-note {
+    font-size: 0.7rem;
+    color: #8e8e98;
+}
+
+/* icon helpers */
+.btn-icon {
+    font-size: 1.2rem;
+}
+
+.post-votes {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 10px;
+}
+.post-votes button {
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+  color: gray;
+}
+.post-votes button.vote-active {
+  color: #ff3900;
+}
+.post-votes span {
+  font-weight: bold;
+  min-width: 30px;
+  text-align: center;
+}

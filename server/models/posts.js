@@ -39,6 +39,10 @@ const postSchema = new mongoose.Schema({
     required: true,
     default: 0
   },
+  directCommentIDs: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Comment"
+  }],
   commentIDs: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: "Comment"
@@ -47,10 +51,9 @@ const postSchema = new mongoose.Schema({
   url: String
 });
 
-postSchema.pre("save", function (next) {
+postSchema.pre("save", async function () {
   this.commentCount = this.commentIDs.length;
   this.url = `/posts/${this._id}`;
-  next();
 });
 
 module.exports = mongoose.model("Post", postSchema);

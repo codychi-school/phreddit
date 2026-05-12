@@ -10,8 +10,7 @@ const linkFlairSchema = new mongoose.Schema({
   url: String
 });
 
-linkFlairSchema.pre("save", function (next) {
+linkFlairSchema.pre("save", async function () {
   this.url = `/linkFlairs/${this._id}`;
-  next();
 });
 module.exports = mongoose.model("LinkFlair", linkFlairSchema);

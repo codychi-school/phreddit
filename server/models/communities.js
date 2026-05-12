@@ -34,10 +34,9 @@ const communitySchema = new mongoose.Schema({
   url: String
 });
 
-communitySchema.pre("save", function (next) {
+communitySchema.pre("save", async function () {
   this.memberCount = this.members.length;
   this.url = `/communities/${this._id}`;
-  next();
 });
 
 module.exports = mongoose.model("Community", communitySchema);

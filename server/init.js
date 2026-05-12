@@ -15,10 +15,11 @@ const CommunityModel = require('./models/communities');
 const PostModel = require('./models/posts');
 const CommentModel = require('./models/comments');
 const LinkFlairModel = require('./models/linkflairs');
+const bcrypt = require('bcrypt');
 
 let userArgs = process.argv.slice(2);
 
-if (!userArgs[0].startsWith('mongodb')&&userArgs.length < 3) {
+if (!userArgs[0].startsWith('mongodb')||userArgs.length < 3) {
     console.log('ERROR: <mongodb url> <admin user> <admin pass>');
     return
 }
@@ -77,6 +78,17 @@ function createCommunity(communityObj) {
 }
 
 async function initializeDB() {
+    const hashedPassword = await bcrypt.hash(adminPassword, 10);
+    const adminUser = new UserModel({
+        firstName: 'Admin',
+        lastName: 'User',
+        displayName: adminUsername,
+        email: adminUsername,
+        communities: [],
+        posts:[],
+        password: hashedPassword,
+        admin: true
+    });
     // link flair objects
     const linkFlair1 = { // link flair 1
         content: 'The jerkstore called...'
@@ -94,7 +106,6 @@ async function initializeDB() {
     let linkFlairRef2 = await createLinkFlair(linkFlair2);
     let linkFlairRef3 = await createLinkFlair(linkFlair3);
     let linkFlairRef4 = await createLinkFlair(linkFlair4);
-
     // community objects
     const community1 = {// community object 1
         name: 'Am I the Jerk?',
@@ -121,6 +132,7 @@ async function initializeDB() {
         linkFlairID: linkFlairRef1,
         postedBy: 'trucknutz69',
         postedDate: new Date('August 23, 2024 01:19:00'),
+        directCommentIDs: [],
         commentIDs: [],
         views: 14,
     };
@@ -131,6 +143,7 @@ async function initializeDB() {
         linkFlairID: linkFlairRef3,
         postedBy: 'MarcoArelius',
         postedDate: new Date('September 9, 2024 14:24:00'),
+        directCommentIDs: [],
         commentIDs: [],
         views: 1023,
     };
@@ -144,7 +157,7 @@ async function initializeDB() {
         content: 'There is no higher calling than the protection of Tesla products.  God bless you sir and God bless Elon Musk. Oh, NTJ.',
         commentedBy: 'shemp',
         commentedDate: new Date('August 23, 2024 08:22:00'),
-        commentIDs: []
+        commentIDs: [],
     });
     const comment2 = await createComment({
         parentModel: 'Post',
@@ -152,7 +165,7 @@ async function initializeDB() {
         content: 'Obvious rage bait, but if not, then you are absolutely the jerk in this situation. Please delete your Tron vehicle and leave us in peace.  YTJ.',
         commentedBy: 'astyanax',
         commentedDate: new Date('August 23, 2024 10:57:00'),
-        commentIDs: []
+        commentIDs: [],
     });
     const comment3 = await createComment({
         parentModel: 'Comment',
@@ -160,26 +173,26 @@ async function initializeDB() {
         content: 'My brother in Christ, are you ok? Also, YTJ.',
         commentedBy: 'rollo',
         commentedDate: new Date('August 23, 2024 09:31:00'),
-        commentIDs: []
+        commentIDs: [],
     });
     comment1.commentIDs.push(comment3._id);
     await comment1.save();
 
     const comment4 = await createComment({
         parentModel: 'Post',
-        parent: post2._id,
+        parent: postRef2._id,
         content: 'The truth is out there.',
         commentedBy: 'astyanax',
         commentedDate: new Date('September 10, 2024 06:41:00'),
-        commentIDs: []
+        commentIDs: [],
     });
     const comment5 = await createComment({
         parentModel: 'Post',
-        parent: post2._id,
+        parent: postRef2._id,
         content: 'The same thing happened to me. I guess this channel does still show real history.',
         commentedBy: 'bigfeet',
         commentedDate: new Date('September 9, 2024 17:03:00'),
-        commentIDs: []
+        commentIDs: [],
     });
     const comment6 = await createComment({
         parentModel: 'Comment',
@@ -187,7 +200,7 @@ async function initializeDB() {
         content: 'I want to believe.',
         commentedBy: 'outtheretruth47',
         commentedDate: new Date('September 10, 2024 07:18:00'),
-        commentIDs: []
+        commentIDs: [],
     });
     const comment7 = await createComment({
         parentModel: 'Comment',
@@ -195,20 +208,22 @@ async function initializeDB() {
         content: 'Generic poster slogan #42',
         commentedBy: 'bigfeet',
         commentedDate: new Date('September 10, 2024 09:43:00'),
-        commentIDs: []
+        commentIDs: [],
     });
     comment4.commentIDs.push(comment6._id);
     await comment4.save();
     comment6.commentIDs.push(comment7._id);
     await comment6.save();
 
+    postRef1.directCommentIDs = [comment1._id, comment2._id];
+    postRef2.directCommentIDs = [comment4._id, comment5._id];
     postRef1.commentIDs = [comment1._id, comment2._id, comment3._id];
     postRef2.commentIDs = [comment4._id, comment5._id, comment6._id, comment7._id];
     await postRef1.save();
     await postRef2.save();
     
-    communityRef1.postIDs = [post1._id];
-    communityRef2.postIDs = [post2._id];
+    communityRef1.postIDs = [postRef1._id];
+    communityRef2.postIDs = [postRef2._id];
     await communityRef1.save();
     await communityRef2.save();
     

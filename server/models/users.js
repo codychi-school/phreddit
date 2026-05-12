@@ -23,6 +23,20 @@ const userSchema = mongoose.Schema ({
         type: String,
         required: true
     },
+    communities: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Community"
+    }],
+    posts:[{
+        post: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Post"
+        },
+        value: {
+            type: Number,
+            default: 0
+        }
+    }],
     admin: {
         type: Boolean,
         required: true,

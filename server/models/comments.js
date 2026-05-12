@@ -38,9 +38,8 @@ const commentSchema = new mongoose.Schema({
   url: String
 });
 
-commentSchema.pre("save", function (next) {
+commentSchema.pre("save", async function () {
   this.url = `/comments/${this._id}`;
-  next();
 });
 
 module.exports = mongoose.model("Comment", commentSchema);

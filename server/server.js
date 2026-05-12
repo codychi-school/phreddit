@@ -3,16 +3,22 @@
 // This is where you should start writing server-side code for this application.
 const express = require('express');
 const cors = require('cors');
+const bcrypt = require('bcrypt');
 const Community = require("./models/communities");
 const Post = require("./models/posts");
 const Comment = require("./models/comments");
 const LinkFlair = require("./models/linkflairs");
+const User = require("./models/users");
+const jwt = require('jsonwebtoken');
+const cookieParser = require('cookie-parser');
+
+// Secret key (store in .env in production)
+const JWT_SECRET = 'your_super_secret_key_change_me';
+
+
 const mongoose = require("mongoose");
 
-mongoose.connect("mongodb://127.0.0.1:27017/phreddit", {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
+mongoose.connect("mongodb://127.0.0.1:27017/phreddit")
 .then(() => {
   console.log("MongoDB connected");
 })
@@ -21,15 +27,122 @@ mongoose.connect("mongodb://127.0.0.1:27017/phreddit", {
 });
 
 const app = express();
+app.use(cookieParser());
 app.use(cors());
 app.use(express.json());
 
-
+const authenticate = (req, res, next) => {
+  const token = req.cookies.token;
+  if (!token) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;   // attach user info to request
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: "Invalid or expired token" });
+  }
+};
 
 app.get("/", function (req, res) {
     console.log("Get request received at '/'");
     res.send("Hello Phreddit!")
 });
+
+app.get("/users", async (req, res) => {
+    const users = await User.find();
+    res.json(users);
+});
+app.post("/users", async (req, res)=> {
+    const newUser = new User(req.body);
+    if(!newUser.firstName) {
+        res.status(400).json({ error: "First name is required" });
+        return;
+    }
+    if(!newUser.lastName) {
+        res.status(400).json({ error: "Last name is required"});
+        return;
+    }
+    if(!newUser.displayName) {
+        res.status(400).json({ error: "Display name is required" });
+        return;
+    }
+    if(!newUser.password) {
+        res.status(400).json({ error: "password is required" });
+        return;
+    }
+    if(!newUser.email) {
+        res.status(400).json({ error: "Email is required" });
+        return;
+    }
+    const hashedPassword = await bcrypt.hash(newUser.password, 10);
+    const newUser1 = new User({
+        firstName:newUser.firstName,
+        lastName:newUser.lastName,
+        displayName:newUser.displayName,
+        email:newUser.email,
+        password: hashedPassword,
+        communities:newUser.communities
+    });
+    const result = await newUser1.save();
+    const users = await User.find();
+    res.json(users);
+});
+
+app.post("/login", async (req,res)=> {
+    const {email, password} = req.body;
+    if(!email) {
+        return res.status(400).json({ error: "Email required" });
+        return;
+    }
+    if(!password) {
+        return res.status(400).json({ error: "Password required" });
+        return;
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+        return res.status(401).json({ error: "Invalid email" });
+    }
+    
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+        return res.status(401).json({ error: "Invalid password" });
+    }
+    const payload = {
+        userId: user._id,
+        email: user.email,
+        displayName: user.displayName,
+        isAdmin: user.admin || false
+    };
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+    res.cookie('token', token, {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
+    res.json({
+        _id: user._id,
+        email: user.email,
+        displayName: user.displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        admin: user.admin
+    });
+});
+
+app.post("/logout", (req, res) => {
+  res.clearCookie('token');
+  res.json({ message: "Logged out" });
+});
+
+app.get("/me", authenticate, (req, res) => {
+  res.json(req.user);
+});
+
 
 app.get("/comments", async (req, res) => {
     const comments = await Comment.find();
@@ -89,7 +202,6 @@ app.get("/posts", async (req, res) => {
     try{
         let posts = await Post.find();
         const allComments = await Comment.find();
-
         const commentMap = {};
         allComments.forEach(c => {
         commentMap[c._id.toString()] = c;
@@ -134,8 +246,16 @@ app.post("/posts", async(req,res)=>{
 app.put("/posts", async(req,res)=>{
     const post = await Post.findByIdAndUpdate(
         req.body.postID,
-        {$push: {commentIDs:req.body.id}}
+        {$push: {commentIDs:req.body.id},
+        $inc: { commentCount: 1 }}
+        
     );
+    if(req.body.parent) {
+        const direct = await Post.findByIdAndUpdate(
+            req.body.postID,
+            {$push: {directCommentIDs:req.body.id}}
+        )
+    }
     const posts = await Post.find();
     res.json(posts)
 });

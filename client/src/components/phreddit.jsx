@@ -1,6 +1,7 @@
-import {useState, useEffect} from 'react';
+import {useState, useEffect, useRef} from 'react';
 import axios from 'axios';
 import Timestamp from './timestamp';
+import VoteButtons from './VoteButtons'
 
 const sortByNewest = (posts) => {
   return [...posts].sort((a, b) => new Date(b.postedDate) - new Date(a.postedDate));
@@ -11,6 +12,8 @@ export default function Phreddit() {
     const [communities, setCommunity] = useState([]);
     const [linkFlairs, setLinkFlairs] = useState([]);
     const [comments, setComments] = useState([]);
+    const [user, setUser] = useState(null)
+    const [users, setUsers] = useState([]);
     const [view, setView] = useState("");
     const [search, setSearch] = useState("");
     
@@ -58,12 +61,18 @@ export default function Phreddit() {
     const selectedComment = comments.find(c=>c._id===view);
   return (
     <>
+      {(!user)&&(view==="Welcome"||view==="")&&<Welcome view={view} setView={setView} user={user} setUser={setUser}/>}
+      {(!user||user==="Guest")&&view==="Register"&&<Register view={view} setView={setView} users={users} setUsers={setUsers}/>}
+      {(!user||user==="Guest")&&view==="Login"&&<Login view={view} setView={setView} user={user} setUser={setUser}/>}
+      {user&&view!=="Register"&&view!=="Login"&&
+      <div>
       <Header view={view} setView={setView} posts={posts} setPosts={setPosts}
-      search={search} setSearch={setSearch} communities={communities} setCommunity={setCommunity}/>
+      search={search} setSearch={setSearch} communities={communities} setCommunity={setCommunity}
+      user={user} setUser={setUser}/>
       <hr/>
       <div id="main">
         <NavBar view={view} setView={setView} communities={communities} setCommunity={setCommunity}
-        posts={posts} setPosts={setPosts} search={search} setSearch={setSearch}/>
+        posts={posts} setPosts={setPosts} search={search} setSearch={setSearch} user={user} setUser={setUser}/>
         <div id="divider"/>
         {(view===""||view.startsWith("p")||selectedCommunity)&&(<Content view={view} setView={setView} 
         posts={posts} setPosts={setPosts} communities={communities} setCommunity={setCommunity}
@@ -76,12 +85,178 @@ export default function Phreddit() {
         view={view} setView={setView}/>)}
         {view==="NewCommunity"&&(<NewCommunity communities={communities} setCommunity={setCommunity}
         view={view} setView={setView}/>)}
-        {selectedPost||selectedComment&&<NewComment posts={posts} setPosts={setPosts}
+        {(selectedPost||selectedComment)&&<NewComment posts={posts} setPosts={setPosts}
         comments={comments} setComments={setComments}
         view={view} setView={setView}/>}
       </div>
+      </div>}
     </>
   );
+}
+
+function Welcome(props) {
+    return (
+        <>
+        <title>Welcome to Phreddit</title>
+        <div className="welcome-container">
+            <div className="welcome-card">
+                <div className="brand-header">
+                    <h1>Phreddit</h1>
+                    <p>(Phake Reddit) - The Lungs of the Internet</p>
+                </div>
+                <div className="welcome-content">
+                    <div className="welcome-greeting">Welcome back</div>
+                    <div className="welcome-sub">Join the community or browse as a guest</div>
+
+                    <div className="action-buttons">
+                        <button id="registerBtn" onClick={()=>props.setView("Register")}>
+                            Register as new user
+                        </button>
+                        <button id="loginBtn" onClick={()=>props.setView("Login")}>
+                            Log in
+                        </button>
+                        <button id="guestBtn" className="guest-btn" onClick={()=>{
+                            props.setUser("Guest");
+                            props.setView("");
+                        }}>
+                            Continue as guest
+                        </button>
+                    </div>
+
+                    <hr />
+                    <div className="footer-note">
+                        By continuing you agree to our imaginary Terms and Privacy Policy.
+                    </div>
+                </div>
+            </div>
+        </div>
+        </>
+    )
+}
+
+function Register(props) {
+    const [first, setFirst] = useState("");
+    const [last, setLast] = useState("");
+    const [display, setDisplay] = useState("");
+    const [password, setPassword] = useState("");
+    const [verify, setVerify] = useState("");
+    const [email, setEmail] = useState("");
+    const handleRegister= async () => {
+        if(!first) {
+            alert("First name is required");
+            return;
+        }
+        if(!last) {
+            alert("Last name is required");
+            return;
+        }
+        if(!display) {
+            alert("Display name is required");
+            return;
+        }
+        if(!password) {
+            alert("Password is required");
+            return;
+        }
+        if(!email) {
+            alert("Email is required");
+            return;
+        }
+        if(verify!==password) {
+            alert("Passwords do not match");
+            return;
+        }
+        const newUser = {
+            firstName: first,
+            lastName: last,
+            displayName: display,
+            password,
+            email,
+            communities:[]
+        }
+        try{
+            const res = await axios.post("http://127.0.0.1:8000/users", newUser)
+            props.setUsers(res.data);
+        } catch(e) {
+            console.log(e);
+        }
+        props.setView("Welcome");
+    }
+    return (
+    <>
+    <div id="registerForm">
+      <h2>Register an Account</h2>
+      <label>First Name*</label>
+      <input id="firstName"
+      value={first}
+      onChange={(e)=>setFirst(e.target.value)}/>
+      <label>Last Name*</label>
+      <input id="lastName"
+      value={last}
+      onChange={(e) => setLast(e.target.value)}
+      />
+      <label>Email*</label>
+      <input id="email"
+      value={email}
+      onChange={(e)=>setEmail(e.target.value)}/>
+      <label>Display Name*</label>
+      <input id="displayName"
+      value={display}
+      onChange={(e)=>setDisplay(e.target.value)}/>
+      <label>Password*</label>
+      <input id="password"
+      value={password}
+      onChange={(e)=>setPassword(e.target.value)}/>
+      <label>Verify Password*</label>
+      <input id="verify"
+      value={verify}
+      onChange={(e)=>setVerify(e.target.value)}/>
+
+      <button id="registerBtn" onClick={handleRegister}>Register</button>
+    </div>
+    </>
+    )
+}
+
+function Login(props) {
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const handleLogin = async()=>{
+        if(!email) {
+            alert("Email is required");
+            return;
+        }
+        if(!password) {
+            alert("Password is required");
+            return;
+        }
+        try {
+            const res = await axios.post("http://127.0.0.1:8000/login", {email,password});
+            props.setUser(res.data);
+            props.setView("");
+        } catch(e) {
+            const status = e.response.status;
+            const errorMessage = e.response.data.error;
+            alert(`Login failed: ${errorMessage} (Status ${status})`);
+        }
+    }
+    return (
+    <>
+    <div id="registerForm">
+      <h2>Login</h2>
+      <label>Email*</label>
+      <input id="email"
+      value={email}
+      onChange={(e)=>setEmail(e.target.value)}/>
+      <label>Password*</label>
+      <input id="password"
+      value={password}
+      onChange={(e)=>setPassword(e.target.value)}/>
+
+      <button id="loginBtn" onClick={handleLogin}>Login</button>
+    </div>
+    </>
+    )
 }
 
 function Header(props) {
@@ -91,6 +266,7 @@ function Header(props) {
         <h1 id="logo" onClick={()=>{
           props.setView("");
           props.setSearch("");
+          if(props.user==="Guest") props.setUser();
           axios.get("http://127.0.0.1:8000/posts")
           .then((res)=>{
             props.setPosts(sortByNewest(res.data));
@@ -119,8 +295,19 @@ function Header(props) {
             })
           }
         }}/>
-        <button id="postButton" onClick={()=>{props.setView("NewPost")}}
+        <button id="postButton" onClick={()=>{
+            if(props.user!=="Guest")props.setView("NewPost")
+        }}
           className={props.view==="NewPost"?"active-link":""}>Create Post</button>
+        <button id="userButton" onClick={()=>{
+            if(props.user!=="Guest") {
+
+            }
+        }}>{props.user==="Guest"?"Guest":props.user.displayName}</button>
+        {props.user!=="Guest"&&<button id="logout" onClick={async ()=>{
+            await axios.post("http://127.0.0.1:8000/logout");
+            props.setUser();
+        }}>Log Out</button>}
       </div>
     </>
   );
@@ -152,11 +339,13 @@ function NavBar(props) {
       className={isActive ? "active-link" : ""}>Home</a>
       <hr/>
       <h2>Communities</h2>
-      <button id="createCommunity" onClick={()=>{props.setView("NewCommunity")}}
+      <button id="createCommunity" onClick={()=>{
+        if(props.user!=="Guest")props.setView("NewCommunity")
+    }}
         className={props.view==="NewCommunity"?"active-link":""}>Create Community</button>
       <Communities communities={props.communities} setCommunity={props.setCommunity} 
       posts={props.posts} setPosts={props.setPosts}
-      view={props.view} setView={props.setView}/>
+      view={props.view} setView={props.setView} user={props.user}/>
     </div>
     </>
   )
@@ -164,6 +353,16 @@ function NavBar(props) {
 
 function Communities(props) {
     const selectedCommunity = props.communities.find(c=>c._id===props.view);
+    const sortedCommunities = [...props.communities].sort((a, b) => {
+    const userIsLoggedIn = props.user!=="Guest" && Array.isArray(props.user.communities);
+        if (!userIsLoggedIn) return 0;
+        const aJoined = props.user.communities.includes(a._id);
+        const bJoined = props.user.communities.includes(b._id);
+
+        if (aJoined && !bJoined) return -1;
+        if (!aJoined && bJoined) return 1;
+        return 0;
+    });
   return (
     <>
     <div id="communities">
@@ -219,7 +418,7 @@ function Content(props) {
             </h2>
           </div>
         )}
-        {props.view===""||selectedCommunity&&<div id="sortPostButtons">
+        {(props.view===""||selectedCommunity)&&<div id="sortPostButtons">
           <button id="newestPosts" onClick={()=>{
             props.setPosts(
               [...props.posts].sort(
@@ -248,7 +447,7 @@ function Content(props) {
         </div>}
       </div>
       
-      {props.view===""&&<Posts posts={props.posts} setPosts={props.setPosts} 
+      {(props.view===""||selectedCommunity)&&<Posts posts={props.posts} setPosts={props.setPosts} 
       communities={props.communities} setCommunity={props.setCommunity}
       linkFlairs={props.linkFlairs} setlinkFlairs={props.setLinkFlairs}
       comments={props.comments} setComments={props.setComments}
@@ -311,6 +510,9 @@ function Posts(props) {
         const community = props.communities.find(c => c.postIDs.includes(post._id));
         return (
           <div key={post._id} className="post" onClick={() => {props.setView("p"+post._id);}}>
+            <VoteButtons
+              
+            />
             <div className="post-meta">
               {community?.name || "Unknown"} | {post.postedBy} | <Timestamp d={post.postedDate}/>
             </div>
@@ -384,12 +586,12 @@ function Post(props) {
 
       <button
         className="commentButton"
-        onClick={() => {props.setView("NewComment");}}
+        onClick={() => {props.setView(props.post._id);}}
       >
         Add a comment
       </button>
       <CommentList
-        commentIDs={props.post.commentIDs}
+        commentIDs={props.post.directCommentIDs}
         level={0}
         comments={props.comments}
         setComments={props.setComments}
@@ -427,6 +629,9 @@ function CommentList({ commentIDs, level, comments, setComments, view, setView})
 function Comment({ comment, level, comments, setComments, view, setView}) {
   return (
     <div style={{ marginLeft: `${level * 20}px`, marginTop: "10px" }}>
+      <VoteButtons
+        
+      />
       <div>
         {comment.commentedBy} | <Timestamp d={comment.commentedDate}/>
       </div>
@@ -503,13 +708,14 @@ function NewPost(props) {
       linkFlairID: finalFlairID,
       postedBy: username,
       postedDate: new Date(),
+      directCommentIDs: [],
       commentIDs: [],
       views: 0
     };
     let savedPostID;
     try {
       const res = await axios.post("http://127.0.0.1:8000/posts", newPost);
-      props.setPosts(res.data.posts);
+      props.setPosts(sortByNewest(res.data.posts));
       savedPostID=res.data.savedPostID;
     } catch(err) {
       console.log(err);
@@ -605,8 +811,7 @@ function NewCommunity(props) {
       description: hyperlinks,
       postIDs: [],
       startDate: new Date(),
-      members: [username],
-      memberCount: 1
+      members: [username]
     };
     try {
       const res = await axios.post("http://127.0.0.1:8000/communities", newCommunity)
@@ -648,6 +853,8 @@ function NewComment(props) {
   const [username, setUsername] = useState("");
   const selectedPost = props.posts.find(p => p._id === props.view);
   const selectedComment = props.comments.find(c=>c._id===props.view);
+  let postA;
+  if(selectedComment) postA = "p"+findParentPost(selectedComment, props.comments, props.posts);
   const handleComment = async () => {
     if(!content) {
       alert("Content is required");
@@ -683,22 +890,23 @@ function NewComment(props) {
     
     if(selectedPost) {
       try {
-        const res = await axios.put("http://127.0.0.1:8000/posts", {postID: selectedPost._id, id:savedCommentID})
+        const res = await axios.put("http://127.0.0.1:8000/posts", {postID: selectedPost._id, id:savedCommentID, parent: true})
         props.setPosts(res.data);
       } catch (err) {
         console.log(err);
       }
     } else if(selectedComment) {
       try {
-        const parentPost = findParentPost(selectedComment);
+        const parentPost = findParentPost(selectedComment, props.comments, props.posts);
         const res = await axios.put("http://127.0.0.1:8000/comments", {commentID:selectedComment._id, id:savedCommentID})
         props.setComments(res.data);
-        const res2 = await axios.put("http://127.0.0.1:8000/posts", {postID: parentPost, id:savedCommentID})
+        const res2 = await axios.put("http://127.0.0.1:8000/posts", {postID: parentPost, id:savedCommentID, parent: false})
         props.setPosts(res2.data);
       } catch (err) {
         console.log(err);
       }
     }
+    selectedPost?props.setView("p"+selectedPost._id):props.setView(postA);
   }
   return (
     <>
@@ -710,7 +918,7 @@ function NewComment(props) {
         <label>Username*</label>
         <input id="commentUser" value={username} onChange={(e)=>{setUsername(e.target.value)}}/>
 
-        <button id="submitCommentBtn" onClick={async ()=>{await handleComment(); selectedPost?props.setView("p"+selectedPost._id):props.setView("p"+findParentPost(selectedComment, props.comments, props.posts))}}>Submit Comment</button>
+        <button id="submitCommentBtn" onClick={handleComment}>Submit Comment</button>
     </div>
     </>
   )
@@ -720,7 +928,6 @@ function findParentPost(comment, comments, posts) {
   while (comment.parentModel === "Comment") {
     comment = comments.find(c => c._id===comment.parent);
   }
-
   return posts.find(p=>p._id===comment.parent)._id;
 }
 
