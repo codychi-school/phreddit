@@ -12,16 +12,37 @@ const userSchema = mongoose.Schema ({
     displayName: {
         type: String,
         required: true,
-        maxLength: [36, "Display name must not be more than 36 characters."]
+        unique: true
+    },
+    email: {
+        type: String,
+        required: true,
+        unique:true,
+        validate: {
+            validator: function(v) {
+                return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+            },
+            message: "Invalid email format"
+        }
     },
     password: {
         type: String,
         required: true,
-        minLength: [8, "Password must be at least 8 characters."]
-    },
-    email: {
-        type: String,
-        required: true
+        validator: function(v) {
+        const password = v.toLowerCase();
+        const first = this.firstName.toLowerCase();
+        const last = this.lastName.toLowerCase();
+        const display = this.displayName.toLowerCase();
+        const emailName = this.email
+            .substring(0, this.email.indexOf('@'))
+            .toLowerCase();
+        return !(
+            password.includes(first) ||
+            password.includes(last) ||
+            password.includes(display) ||
+            password.includes(emailName)
+        );
+    }
     },
     communities: [{
         type: mongoose.Schema.Types.ObjectId,

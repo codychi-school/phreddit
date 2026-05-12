@@ -6,6 +6,10 @@ import VoteButtons from './VoteButtons'
 const sortByNewest = (posts) => {
   return [...posts].sort((a, b) => new Date(b.postedDate) - new Date(a.postedDate));
 };
+const validEmail = (email) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+};
+axios.defaults.withCredentials = true;
 
 export default function Phreddit() {
     const [posts, setPosts] = useState([]);
@@ -56,6 +60,15 @@ export default function Phreddit() {
         console.log(err)
       })
     }, []);
+    useEffect(() => {
+    axios.get("http://127.0.0.1:8000/me")
+        .then(res => {
+            setUser(res.data);
+        })
+        .catch(() => {
+            setUser(null);
+        });
+}, []);
     const selectedPost = posts.find(p => p._id === view);
     const selectedCommunity = communities.find(c=>c._id===view);
     const selectedComment = comments.find(c=>c._id===view);
@@ -142,45 +155,54 @@ function Register(props) {
     const [verify, setVerify] = useState("");
     const [email, setEmail] = useState("");
     const handleRegister= async () => {
-        if(!first) {
-            alert("First name is required");
-            return;
-        }
-        if(!last) {
-            alert("Last name is required");
-            return;
-        }
-        if(!display) {
-            alert("Display name is required");
-            return;
-        }
-        if(!password) {
-            alert("Password is required");
-            return;
-        }
-        if(!email) {
-            alert("Email is required");
-            return;
-        }
-        if(verify!==password) {
-            alert("Passwords do not match");
-            return;
-        }
-        const newUser = {
-            firstName: first,
-            lastName: last,
-            displayName: display,
-            password,
-            email,
-            communities:[]
-        }
-        try{
-            const res = await axios.post("http://127.0.0.1:8000/users", newUser)
-            props.setUsers(res.data);
-        } catch(e) {
-            console.log(e);
-        }
-        props.setView("Welcome");
+      if(!first) {
+        alert("First name is required");
+        return;
+      }
+      if(!last) {
+        alert("Last name is required");
+        return;
+      }
+      if(!display) {
+        alert("Display name is required");
+        return;
+      }
+      if(!password) {
+        alert("Password is required");
+        return;
+      }
+      if(!email) {
+        alert("Email is required");
+        return;
+      }
+      if(!validEmail(email)) {
+        alert("Email is not valid");
+        return;
+      }
+      if(verify!==password) {
+        alert("Passwords do not match");
+        return;
+      }
+      if(password.contains(first)||password.contains(last)||
+      password.contains(display)||password.contains(email.substring(0, email.indexOf('@')))) {
+        alert("Password contains sensitive information");
+        return;
+      }
+      const newUser = {
+        firstName: first,
+        lastName: last,
+        displayName: display,
+        password,
+        email,
+        communities:[]
+      }
+      try{
+        const res = await axios.post("http://127.0.0.1:8000/users", newUser)
+        props.setUsers(res.data);
+      } catch(e) {
+        console.log(e);
+      }
+      props.setView("Welcome");
     }
     return (
     <>
@@ -511,7 +533,12 @@ function Posts(props) {
         return (
           <div key={post._id} className="post" onClick={() => {props.setView("p"+post._id);}}>
             <VoteButtons
-              
+              model="Post"
+              id={post._id}
+              reputation={post.reputation}
+              onVote={(newRep) => {
+                props.setPosts(props.posts.map(p => p._id === post._id ? {...p, reputation: newRep} : p));
+              }}
             />
             <div className="post-meta">
               {community?.name || "Unknown"} | {post.postedBy} | <Timestamp d={post.postedDate}/>
@@ -565,6 +592,15 @@ function Post(props) {
       <div className="post-user">
         {props.post.postedBy}
       </div>
+
+      <VoteButtons
+        model="Post"
+        id={props.post._id}
+        reputation={props.post.reputation}
+        onVote={(newRep) => {
+          props.setPosts(props.posts.map(p => p._id === props.post._id ? {...p, reputation: newRep} : p));
+        }}
+      />
 
       <h2 className="post-title">
         {props.post.title}
@@ -630,7 +666,12 @@ function Comment({ comment, level, comments, setComments, view, setView}) {
   return (
     <div style={{ marginLeft: `${level * 20}px`, marginTop: "10px" }}>
       <VoteButtons
-        
+        model="Comment"
+        id={comment._id}
+        reputation={comment.reputation}
+        onVote={(newRep) => {
+          setComments(comments.map(c => c._id === comment._id ? {...c, reputation: newRep} : c));
+        }}
       />
       <div>
         {comment.commentedBy} | <Timestamp d={comment.commentedDate}/>

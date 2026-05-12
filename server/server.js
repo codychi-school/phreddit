@@ -1,3 +1,4 @@
+require('dotenv').config();
 // Run this script to launch the server.
 // The server should run on localhost port 8000.
 // This is where you should start writing server-side code for this application.
@@ -12,9 +13,11 @@ const User = require("./models/users");
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 
-// Secret key (store in .env in production)
-const JWT_SECRET = 'your_super_secret_key_change_me';
+const JWT_SECRET = process.env.JWT_SECRET;
 
+const validEmail = (email) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+};
 
 const mongoose = require("mongoose");
 
@@ -28,7 +31,10 @@ mongoose.connect("mongodb://127.0.0.1:27017/phreddit")
 
 const app = express();
 app.use(cookieParser());
-app.use(cors());
+app.use(cors({
+    origin: "http://localhost:5173",
+    credentials: true
+}));
 app.use(express.json());
 
 const authenticate = (req, res, next) => {
@@ -38,7 +44,7 @@ const authenticate = (req, res, next) => {
   }
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;   // attach user info to request
+    req.user = decoded;
     next();
   } catch (err) {
     return res.status(401).json({ error: "Invalid or expired token" });
@@ -76,6 +82,21 @@ app.post("/users", async (req, res)=> {
         res.status(400).json({ error: "Email is required" });
         return;
     }
+    if(!validEmail(newUser.email)) {
+        res.status(400).json({error: "Email is not valid"});
+        return;
+    }
+    const pass = newUser.password.toLowerCase();
+    const first = newUser.firstName.toLowerCase();
+    const last = newUser.lastName.toLowerCase();
+    const display = newUser.displayName.toLowerCase();
+    const emailName = newUser.email
+    .substring(0, newUser.email.indexOf('@'))
+    .toLowerCase();
+    if(pass.includes(first)||pass.includes(last)||pass.includes(display)||pass.includes(emailName)) {
+      res.status(400).json({error: "Password contains sensitive information"});
+      return;
+    }
     const hashedPassword = await bcrypt.hash(newUser.password, 10);
     const newUser1 = new User({
         firstName:newUser.firstName,
@@ -83,7 +104,8 @@ app.post("/users", async (req, res)=> {
         displayName:newUser.displayName,
         email:newUser.email,
         password: hashedPassword,
-        communities:newUser.communities
+        communities:newUser.communities,
+        posts:[]
     });
     const result = await newUser1.save();
     const users = await User.find();
@@ -114,13 +136,14 @@ app.post("/login", async (req,res)=> {
         userId: user._id,
         email: user.email,
         displayName: user.displayName,
-        isAdmin: user.admin || false
+        isAdmin: user.admin || false,
+        posts: user.posts
     };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
     res.cookie('token', token, {
         httpOnly: true,
-        secure: false,
-        sameSite: 'lax',
+        secure: true,
+        sameSite: 'none',
         maxAge: 7 * 24 * 60 * 60 * 1000
     });
 
@@ -135,7 +158,11 @@ app.post("/login", async (req,res)=> {
 });
 
 app.post("/logout", (req, res) => {
-  res.clearCookie('token');
+  res.clearCookie('token', {
+    httpOnly: true,
+    sameSite: 'none',
+    secure: true
+  });
   res.json({ message: "Logged out" });
 });
 
@@ -266,6 +293,38 @@ app.put("/posts/views", async(req,res)=>{
     );
     const posts = await Post.find();
     res.json(posts)
+});
+
+app.put("/posts/vote", authenticate, async (req, res) => {
+    const { id, vote } = req.body;
+    if (![1, -1].includes(vote)) {
+      return res.status(400).json({ error: "Invalid vote value" });
+    }
+    const post = await Post.findByIdAndUpdate(
+      id,
+      { $inc: { reputation: vote } },
+      { new: true }
+    );
+    if (!post) {
+      return res.status(404).json({ error: "Post not found" });
+    }
+    res.json(post);
+});
+
+app.put("/comments/vote", authenticate, async (req, res) => {
+    const { id, vote } = req.body;
+    if (![1, -1].includes(vote)) {
+      return res.status(400).json({ error: "Invalid vote value" });
+    }
+    const comment = await Comment.findByIdAndUpdate(
+      id,
+      { $inc: { reputation: vote } },
+      { new: true }
+    );
+    if (!comment) {
+      return res.status(404).json({ error: "Comment not found" });
+    }
+    res.json(comment);
 });
 
 function postMatchesSearch(post, terms, comments) {
