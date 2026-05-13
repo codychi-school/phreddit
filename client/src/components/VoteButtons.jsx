@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 
-export default function VoteButtons({ model, id, upVotes=0, downVotes=0, user }) {
+export default function VoteButtons({ model, id, upVotes=0, downVotes=0, user, setUser, users, setUsers }) {
   const [upvote, setUpvote] = useState(upVotes);
   const [downvote, setDownvote] = useState(downVotes);
   const [userVote, setUserVote] = useState(null);
@@ -23,7 +23,7 @@ export default function VoteButtons({ model, id, upVotes=0, downVotes=0, user })
         id,
         vote: value,
       });
-
+      setUsers(await axios.get("http://127.0.0.1:8000/users"));
       setUpvote(res.data.upvotes);
       setDownvote(res.data.downvotes);
       setUserVote(voteType);

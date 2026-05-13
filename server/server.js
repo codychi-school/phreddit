@@ -56,7 +56,7 @@ app.get("/", function (req, res) {
     res.send("Hello Phreddit!")
 });
 
-app.get("/users", async (req, res) => {
+app.get("/users", authenticate, async (req, res) => {
     const users = await User.find();
     res.json(users);
 });
@@ -130,11 +130,8 @@ app.post("/login", async (req,res)=> {
         email: user.email,
         displayName: user.displayName,
         isAdmin: user.admin || false,
-        voted: user.voted,
-        communitiesCreated: user.communitiesCreated,
-        communitiesJoined: user.communitiesJoined,
-        posts: user.posts,
-        comments: user.comments
+        joined: user.joined, 
+        communities: user.communities
     };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
     res.cookie('token', token, {
@@ -150,7 +147,8 @@ app.post("/login", async (req,res)=> {
         displayName: user.displayName,
         firstName: user.firstName,
         lastName: user.lastName,
-        admin: user.admin
+        admin: user.admin,
+        communities: user.communities
     });
 });
 
@@ -163,8 +161,20 @@ app.post("/logout", (req, res) => {
   res.json({ message: "Logged out" });
 });
 
-app.get("/me", authenticate, (req, res) => {
-  res.json(req.user);
+app.get("/me", authenticate, async (req, res) => {
+  const user = await User.findById(req.user.userId);
+  if (!user) {
+    return res.status(404).json({ error: "User not found" });
+  }
+  res.json({
+    _id: user._id,
+    email: user.email,
+    displayName: user.displayName,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    admin: user.admin || false,
+    communities: user.communities
+  });
 });
 
 
@@ -295,13 +305,23 @@ app.put("/posts/views", async(req,res)=>{
 app.put("/posts/vote", authenticate, async (req, res) => {
     const { id, vote } = req.body;
     const user = await User.findById(req.user.userId);
+    if(user.reputation<50) {
+        return res.status(401).json({error: "Users with reputation below 50 cannot vote"});
+    }
     const voted = user.voted.find(i => i.item.toString()===id);
+    const p = await Post.findById(id);
+    const users = await User.find();
+    const jUserId = users.find(u=>u.displayName===p.postedBy);
     let post;
     if (voted) {
         if(voted.value===vote) {
             await User.findByIdAndUpdate(
                 req.user.userId,
                 {$pull: {voted:{item:id}}}
+            )
+            await User.findByIdAndUpdate(
+                jUserId,
+                {$inc: {reputation:(vote>0)?-5:10}}
             )
             if (vote === 1) {
                 post=await Post.findByIdAndUpdate(id, {
@@ -320,6 +340,10 @@ app.put("/posts/vote", authenticate, async (req, res) => {
                 },
                 {$set: {"voted.$.value":vote}}
             )
+            await User.findByIdAndUpdate(
+                jUserId,
+                {$inc: {reputation:(vote>0)?15:-15}}
+            )
             post=await Post.findByIdAndUpdate(
                 id,
                 {$inc: {upvotes: vote, downvotes: -vote}},
@@ -337,6 +361,10 @@ app.put("/posts/vote", authenticate, async (req, res) => {
                 }
             }}
         )
+        await User.findByIdAndUpdate(
+                jUserId,
+                {$inc: {reputation:(vote>0)?5:-10}}
+            )
         if (vote === 1) {
             post=await Post.findByIdAndUpdate(id, {
                 $inc: { upvotes: 1 }
@@ -356,6 +384,12 @@ app.put("/posts/vote", authenticate, async (req, res) => {
 app.put("/comments/vote", authenticate, async (req, res) => {
     const { id, vote } = req.body;
     const user = await User.findById(req.user.userId);
+    if(user.reputation<50) {
+        return res.status(401).json({error: "Users with reputation below 50 cannot vote"});
+    }
+    const c = await Comment.findById(id);
+    const users = await User.find();
+    const jUserId = users.find(u=>u.displayName===c.commentedBy);
     const voted = user.voted.find(i => i.item.toString()===id);
     let comment;
     if (voted) {
@@ -363,6 +397,10 @@ app.put("/comments/vote", authenticate, async (req, res) => {
             await User.findByIdAndUpdate(
                 req.user.userId,
                 {$pull: {voted:{item:id}}}
+            )
+            await User.findByIdAndUpdate(
+                jUserId,
+                {$inc: {reputation:(vote>0)?-5:10}}
             )
             if (vote === 1) {
                 comment=await Comment.findByIdAndUpdate(id, {
@@ -381,6 +419,10 @@ app.put("/comments/vote", authenticate, async (req, res) => {
                 },
                 {$set: {"voted.$.value":vote}}
             )
+            await User.findByIdAndUpdate(
+                jUserId,
+                {$inc: {reputation:(vote>0)?15:-15}}
+            )
             comment=await Comment.findByIdAndUpdate(
                 id,
                 {$inc: {upvotes: vote, downvotes: -vote}},
@@ -398,6 +440,10 @@ app.put("/comments/vote", authenticate, async (req, res) => {
                 }
             }}
         )
+        await User.findByIdAndUpdate(
+                jUserId,
+                {$inc: {reputation:(vote>0)?5:-10}}
+            )
         if (vote === 1) {
             comment=await Comment.findByIdAndUpdate(id, {
                 $inc: { upvotes: 1 }
@@ -481,5 +527,43 @@ app.put("/communities", async(req,res)=>{
     const communities = await Community.find();
     res.json(communities);
 });
+app.put("/communities/user", authenticate, async(req,res) =>{
+    let user = await User.findById(req.user.userId);
+    if(user.communities.includes(req.body._id)) {
+        await Community.findByIdAndUpdate(
+            req.body._id,
+            {$pull:{members:user._id},
+            $inc:{memberCount:-1}},
+            {returnDocument: "after"}
+        )
+        user = await User.findByIdAndUpdate(
+            user._id,
+            {$pull:{communities:req.body._id}},
+            {returnDocument: "after"}
+        )
+    } else {
+        await Community.findByIdAndUpdate(
+            req.body._id,
+            {$push:{members:user._id},
+            $inc:{memberCount:1}},
+            {returnDocument: "after"}
+        )
+        user = await User.findByIdAndUpdate(
+            user._id,
+            {$push:{communities:req.body._id}},
+            {returnDocument: "after"}
+        )
+    }
+    const communities = await Community.find();
+    res.json({user: {
+        _id: user._id,
+        email: user.email,
+        displayName: user.displayName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        admin: user.admin,
+        communities: user.communities
+    }, communities: communities});
+})
 
 app.listen(8000, () => {console.log("Server listening on port 8000...");});

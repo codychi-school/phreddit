@@ -7,6 +7,39 @@ import { usePhreddit } from './PhredditContext';
 const sortByNewest = (posts) => {
   return [...posts].sort((a, b) => new Date(b.postedDate) - new Date(a.postedDate));
 };
+
+const getPostCommunity = (post, communities) =>
+  communities.find(c => c.postIDs.includes(post._id));
+
+const isJoinedPost = (post, communities, user) => {
+  if (!user || user === "Guest" || !Array.isArray(user.communities)) return false;
+  const community = getPostCommunity(post, communities);
+  return community ? user.communities.includes(community._id) : false;
+};
+
+const sortPosts = (posts, communities, user, comments, mode = "newest") => {
+  return [...posts].sort((a, b) => {
+    const aJoined = isJoinedPost(a, communities, user);
+    const bJoined = isJoinedPost(b, communities, user);
+
+    if (aJoined !== bJoined) {
+      return aJoined ? -1 : 1;
+    }
+
+    if (mode === "oldest") {
+      return new Date(a.postedDate) - new Date(b.postedDate);
+    }
+
+    if (mode === "active") {
+      const dateA = getPostActivityDate(a, comments);
+      const dateB = getPostActivityDate(b, comments);
+      return dateB - dateA;
+    }
+
+    return new Date(b.postedDate) - new Date(a.postedDate);
+  });
+};
+
 const validEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
@@ -146,7 +179,11 @@ function Register() {
         displayName: display,
         password,
         email,
-        communities:[]
+        communities:[],
+        voted:[],
+        communitiesCreated:[],
+        posts:[],
+        comments:[]
       }
       try{
         const res = await axios.post("http://127.0.0.1:8000/users", newUser)
@@ -362,7 +399,7 @@ function Communities() {
 }
 
 function Content() {
-  const { view, setView, posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, comments, setComments, search, setSearch } = usePhreddit();
+  const { view, setView, posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, comments, setComments, search, setSearch, user, setUser } = usePhreddit();
   const [allPosts, setAllPosts] = useState([]);
   useEffect(()=>{
     axios.get("http://127.0.0.1:8000/posts")
@@ -375,6 +412,16 @@ function Content() {
   }, []);
   const selectedPost = posts.find(p => p._id === view.substring(1));
   const selectedCommunity = communities.find(c=>c._id===view);
+  const [sortMode, setSortMode] = useState("newest");
+  const handleJoinCommunity = async () => {
+    try{
+      const res = await axios.put("http://127.0.0.1:8000/communities/user", selectedCommunity);
+      setUser(res.data.user);
+      setCommunity(res.data.communities);
+    } catch(err) {
+      console.log(err);
+    }
+  }
   return (
     <>
     <div id="content">
@@ -385,6 +432,9 @@ function Content() {
         <div>
           <h2 id="pageHeader">{selectedCommunity.name}</h2>
           <p>{renderWithLinks(selectedCommunity.description)}</p>
+          {user!=="Guest"&&<button onClick={handleJoinCommunity}>
+            {user.communities.includes(selectedCommunity._id)?"Leave ":"Join "}Community
+            </button>}
         </div>}
         {view===""&&search&& (
           <div>
@@ -396,35 +446,19 @@ function Content() {
           </div>
         )}
         {(view===""||selectedCommunity)&&<div id="sortPostButtons">
-          <button id="newestPosts" onClick={()=>{
-            setPosts(
-              [...posts].sort(
-                (a, b) => new Date(b.postedDate) - new Date(a.postedDate)
-              )
-            );
+          <button id="newestPosts" className={sortMode==="newest"?"active-link":""} onClick={()=>{
+            setSortMode("newest");
           }}>Newest</button>
-          <button id="oldestPosts" onClick={()=>{
-            setPosts(
-              [...posts].sort(
-                (a, b) => new Date(a.postedDate) - new Date(b.postedDate)
-              )
-            );
+          <button id="oldestPosts" className={sortMode==="oldest"?"active-link":""} onClick={()=>{
+            setSortMode("oldest");
           }}>Oldest</button>
-          <button id="activePosts" onClick={()=>{
-            setPosts(
-              [...posts].sort(
-                (a, b) => {
-                  const dateA = getPostActivityDate(a, comments);
-                  const dateB = getPostActivityDate(b, comments);
-                  return dateB - dateA;
-                }                  
-              )
-            );
+          <button id="activePosts" className={sortMode==="active"?"active-link":""} onClick={()=>{
+            setSortMode("active");
           }}>Active</button>
         </div>}
       </div>
       
-      {(view===""||selectedCommunity)&&<Posts />}
+      {(view===""||selectedCommunity)&&<Posts sortMode={sortMode} />}
       {selectedPost &&(() => {
         const community = communities.find(c => c.postIDs.includes(selectedPost._id));
         return (
@@ -468,9 +502,11 @@ function getPostActivityDate(post, comments) {
   return latest;
 };
 
-function Posts() {
-    const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, comments, setComments, search, setSearch, view, setView, user } = usePhreddit();
+function Posts({ sortMode }) {
+    const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, comments, setComments, 
+      search, setSearch, view, setView, user, setUser, users, setUsers } = usePhreddit();
   const selectedCommunity = communities.find(c=>c._id===view);
+  const sortedPosts = sortPosts(posts, communities, user, comments, sortMode);
   return (
     <div id="posts">
       <hr />
@@ -478,7 +514,7 @@ function Posts() {
       {selectedCommunity && (
         <div id="memberCount">{selectedCommunity.memberCount} members</div>
       )}
-      {posts
+      {sortedPosts
       .map((post) => {
         const community = communities.find(c => c.postIDs.includes(post._id));
         return (
@@ -489,6 +525,9 @@ function Posts() {
               upVotes={post.upvotes}
               downVotes={post.downvotes}
               user={user}
+              setUser={setUser}
+              users={users}
+              setUsers={setUsers}
             />
             <div className='post' onClick={() => {setView("p"+post._id);}}>
             <div className="post-meta">
@@ -517,7 +556,7 @@ function Posts() {
 }
 
 function Post({ post, community, view, setView }) {
-  const { posts, setPosts, linkFlairs, setLinkFlairs, comments, setComments, user } = usePhreddit();
+  const { posts, setPosts, linkFlairs, setLinkFlairs, comments, setComments, user, setUser, users, setUsers } = usePhreddit();
   const hasRun = useRef(false);
   useEffect(() => {
     const updatePosts = async () =>{
@@ -552,6 +591,9 @@ function Post({ post, community, view, setView }) {
         upVotes={post.upvotes}
         downVotes={post.downvotes}
         user={user}
+        setUser={setUser}
+        users={users}
+        setUsers={setUsers}
       />
 
       <h2 className="post-title">
@@ -616,7 +658,7 @@ function CommentList({ commentIDs, level }) {
   );
 }
 function Comment({ comment, level }) {
-  const { comments, setComments, view, setView, user } = usePhreddit();
+  const { comments, setComments, view, setView, user, setUser, users, setUsers } = usePhreddit();
   return (
     <div style={{ marginLeft: `${level * 20}px`, marginTop: "10px" }}>
       <VoteButtons
@@ -625,6 +667,9 @@ function Comment({ comment, level }) {
         upVotes={comment.upvotes}
         downVotes={comment.downvotes}
         user={user}
+        setUser={setUser}
+        users={users}
+        setUser={setUsers}
       />
       <div>
         {comment.commentedBy} | <Timestamp d={comment.commentedDate}/>
