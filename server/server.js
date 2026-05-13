@@ -199,6 +199,47 @@ app.put("/comments", async(req,res)=>{
     const comments = await Comment.find();
     res.json(comments)
 })
+app.delete("/comment", authenticate, async (req, res) => {
+    try {
+        const comment = await Comment.findById(req.body._id);
+        const posts = await Post.find();
+        const post = posts.find(p=>p.commentIDs.some(id => id.equals(comment._id)));
+        async function deleteComments(comment) {
+            for (const c of comment.commentIDs) {
+                const child = await Comment.findById(c);
+                if (child) {
+                    await deleteComments(child);
+                }
+            }
+            await User.findByIdAndUpdate(
+                req.user._id,
+                { $pull: { comments: comment._id } }
+            );
+            await Post.findByIdAndUpdate(
+                post._id,
+                { $pull: { commentIDs: comment._id } }
+            );
+            if (comment.parentModel === "Comment") {
+                await Comment.findByIdAndUpdate(
+                    comment.parent,
+                    { $pull: { commentIDs: comment._id } }
+                );
+            } else {
+                await Post.findByIdAndUpdate(
+                    post._id,
+                    { $pull: { directCommentIDs: comment._id } }
+                );
+            }
+            await Comment.findByIdAndDelete(comment._id);
+        }
+        const user = await User.findById(req.user._id)
+        await deleteComments(comment);
+        const comments = await Comment.find();
+        res.json({user:user, comments:comments});
+    } catch (err) {
+        res.status(400).json({error:"Failed to delete comment"});
+    }
+})
 
 app.get("/linkFlairs", async (req, res) => {
     const linkFlairs = await LinkFlair.find();
@@ -288,6 +329,24 @@ app.put("/posts/views", async(req,res)=>{
     const posts = await Post.find();
     res.json(posts)
 });
+app.delete("/post", authenticate, async (req, res) => {
+    try {
+        const post = req.body;
+        for(const c of post.commentIDs) {
+            await Comment.findByIdAndDelete(c);
+        }
+        const user = await User.findByIdAndUpdate(
+            req.user._id,
+            {$pull: {posts:post._id}},
+            {returnDocument: "after"}
+        )
+        await Post.findByIdAndDelete(post._id);
+        const posts = await Post.find();
+        res.json({user:user, posts:posts});
+    } catch (err) {
+        res.status(400).json({error:"Failed to delete post"});
+    }
+})
 
 app.put("/posts/vote", authenticate, async (req, res) => {
     const { id, vote } = req.body;
@@ -552,5 +611,115 @@ app.put("/communities/user", authenticate, async(req,res) =>{
     const communities = await Community.find();
     res.json({user: sanitizeUser(user), communities: communities});
 })
+app.put("/communities/:id", authenticate, async (req, res) => {
+    try {
+        const { name, description } = req.body;
+        const updatedCommunity = await Community.findByIdAndUpdate(
+            req.params.id,
+            { name, description },
+            { returnDocument: "after" }
+        );
+        res.json(updatedCommunity);
+    } catch (err) {
+        res.status(400).json({ error: "Failed to update community" });
+    }
+});
+app.delete("/community", authenticate, async (req, res) => {
+    try {
+        const community = req.body;
+        console.log(community);
+        for(const p of community.postIDs) {
+            const post = await Post.findById(p);
+            for(const c of post.commentIDs) {
+                await Comment.findByIdAndDelete(c);
+            }
+            await Post.findByIdAndDelete(p);
+        }
+        const user = await User.findByIdAndUpdate(
+            req.user._id,
+            {$pull: {communities:community._id, communitiesCreated:community._id}},
+            {returnDocument: "after"}
+        )
+        await Community.findByIdAndDelete(community._id);
+        const communities = await Community.find();
+        res.json({user:user, communities:communities});
+    } catch (err) {
+        res.status(400).json({error:"Failed to delete community"});
+    }
+})
+
+app.delete("/user", authenticate, async (req, res) => {
+    try {
+        const targetUser = req.body;
+        if (targetUser.admin) {
+            return res.status(400).json({error: "Cannot delete admin users"});
+        }
+        for (const cId of targetUser.communitiesCreated) {
+            const community = await Community.findById(cId);
+            if (community) {
+                for (const p of community.postIDs) {
+                    const post = await Post.findById(p);
+                    if (post) {
+                        for (const c of post.commentIDs) {
+                            await Comment.findByIdAndDelete(c);
+                        }
+                        await Post.findByIdAndDelete(p);
+                    }
+                }
+                await Community.findByIdAndDelete(cId);
+            }
+        }
+        for (const pId of targetUser.posts) {
+            const post = await Post.findById(pId);
+            if (post) {
+                for (const c of post.commentIDs) {
+                    await Comment.findByIdAndDelete(c);
+                }
+                await Post.findByIdAndDelete(pId);
+            }
+        }
+        for (const cId of targetUser.comments) {
+            await Comment.findByIdAndDelete(cId);
+        }
+        await User.findByIdAndDelete(targetUser._id);
+        const users = await User.find();
+        const communities = await Community.find();
+        const posts = await Post.find();
+        const comments = await Comment.find();
+        res.json({ users: users.map(sanitizeUser), communities, posts, comments });
+    } catch (err) {
+        res.status(400).json({error: "Failed to delete user"});
+    }
+})
+
+app.put("/posts/:id", authenticate, async (req, res) => {
+    try {
+        const { title, content, linkFlairID } = req.body;
+        const updatedPost = await Post.findByIdAndUpdate(
+            req.params.id,
+            { title, content, linkFlairID },
+            { returnDocument: "after" }
+        );
+        res.json(updatedPost);
+    } catch (err) {
+        res.status(400).json({ error: "Failed to update post" });
+    }
+});
+
+app.put("/comments/:id", authenticate, async (req, res) => {
+    try {
+        const { content } = req.body;
+        const updatedComment = await Comment.findByIdAndUpdate(
+            req.params.id,
+            { content },
+            { returnDocument: "after" }
+        );
+        res.json(updatedComment);
+    } catch (err) {
+        res.status(400).json({ error: "Failed to update comment" });
+    }
+});
+
+
 
 app.listen(8000, () => {console.log("Server listening on port 8000...");});

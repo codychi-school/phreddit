@@ -85,6 +85,7 @@ export default function Phreddit() {
         {view==="NewPost"&&(<NewPost />)}
         {view==="NewCommunity"&&(<NewCommunity />)}
         {(selectedPost||selectedComment)&&<NewComment />}
+        {view==="UserProfile"&&(<UserProfile />)}
       </div>
       </div>}
     </>
@@ -315,7 +316,7 @@ function Header() {
           className={view==="NewPost"?"active-link":""}>Create Post</button>
         <button id="userButton" onClick={()=>{
             if(user!=="Guest") {
-
+              setView("UserProfile");
             }
         }}>{user==="Guest"?"Guest":user.displayName}</button>
         {user!=="Guest"&&<button id="logout" onClick={async ()=>{
@@ -359,6 +360,124 @@ function NavBar() {
     }}
         className={view==="NewCommunity"?"active-link":""}>Create Community</button>
       <Communities />
+    </div>
+    </>
+  )
+}
+
+function UserProfile() {
+  const { user, setUser, users, setUsers, communities, setCommunity, posts, setPosts, comments, setComments } = usePhreddit();
+  const [listing, setListing] = useState("Community");
+  const [editingItem, setEditingItem] = useState(null);
+  const [editingType, setEditingType] = useState(null);
+  const [viewedUser, setViewedUser] = useState(user);
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+  
+  const userCommunities = communities.filter(c => viewedUser.communitiesCreated.includes(c._id));
+  const userPosts = posts.filter(p => viewedUser.posts.includes(p._id));
+  const userComments = comments.filter(c => viewedUser.comments.includes(c._id));
+  const nonAdminUsers = users.filter(u => !u.admin);
+  return (
+    <>
+    <div id="userPage">
+      <div id="userHeader">
+        {viewedUser !== user && <button onClick={() => setViewedUser(user)}>Back to My Profile</button>}
+        <div>
+          <h2>Display Name</h2>
+          <p>{viewedUser.displayName}</p>
+        </div>
+        <div>
+          <h2>Email</h2>
+          <p>{viewedUser.email}</p>
+        </div>
+        <div>
+          <h2>Member Since</h2>
+          <p><Timestamp d={viewedUser.joined}/></p>
+        </div>
+        <div>
+          <h2>Reputation</h2>
+          <p>{viewedUser.reputation}</p>
+        </div>
+      </div>
+      <hr/>
+      <div id="userBody">
+        <div id="listingButtons">
+          <button className={listing==="Community"?"active-link":""} onClick={()=>{
+              setListing("Community");
+            }}>Community</button>
+          <button className={listing==="Post"?"active-link":""} onClick={()=>{
+            setListing("Post");
+          }}>Post</button>
+          <button className={listing==="Comment"?"active-link":""} onClick={()=>{
+            setListing("Comment");
+          }}>Comment</button>
+          {user.admin&&<button className={listing==="Users"?"active-link":""} onClick={()=>{
+            setListing("Users");
+          }}>Users</button>}
+        </div>
+        {!editingItem && listing==="Community"&&<div id="userCommunities">
+          {userCommunities.map((community)=> (
+            <div key={community._id}>
+              <a  onClick={()=>{
+                setEditingItem(community);
+                setEditingType("Community");
+              }}>{community.name}</a>
+              <button onClick={async ()=>{
+                const res = await axios.delete("http://127.0.0.1:8000/community", {data:community});
+                setUser(res.data.user);
+                setCommunity(res.data.communities);
+              }}>Delete</button>
+            </div>
+          ))}
+        </div>}
+        {editingItem && editingType==="Community" && <NewCommunity communityToEdit={editingItem} onClose={()=>{ setEditingItem(null); setEditingType(null); }} />}
+        {!editingItem && listing==="Post"&&<div id="userPosts">
+          {userPosts.map((post)=> (
+            <div key={post._id}>
+              <h2  onClick={()=>{
+                setEditingItem(post);
+                setEditingType("Post");
+              }}>{post.title}</h2>
+              <button onClick={async ()=>{
+                const res = await axios.delete("http://127.0.0.1:8000/post", {data:post});
+                setUser(res.data.user);
+                setPosts(res.data.posts);
+              }}>Delete</button>
+            </div>
+          ))}
+        </div>}
+        {editingItem && editingType==="Post" && <NewPost postToEdit={editingItem} onClose={()=>{ setEditingItem(null); setEditingType(null); }} />}
+        {!editingItem && listing==="Comment"&&<div id="userComments">
+          {userComments.map((comment)=> (
+            <div key={comment._id}>
+              <div  onClick={()=>{
+                setEditingItem(comment);
+                setEditingType("Comment");
+              }}>{comment.content}</div>
+              <button onClick={async ()=>{
+                const res = await axios.delete("http://127.0.0.1:8000/comment", {data:comment});
+                setUser(res.data.user);
+                setComments(res.data.comments);
+              }}>Delete</button>
+            </div>
+          ))}
+        </div>}
+        {editingItem && editingType==="Comment" && <NewComment commentToEdit={editingItem} onClose={()=>{ setEditingItem(null); setEditingType(null); }} />}
+        {listing==="Users"&&<div id="users">
+          {nonAdminUsers.map((u)=> (
+            <div key={u._id} className="profile-row">
+              <a onClick={() => setViewedUser(u)}>{u.displayName}</a>
+              <span>{u.email}</span>
+              <span>Reputation: {u.reputation}</span>
+              <button onClick={() => {
+                if(confirm("Are you sure you want to delete the user?")) {
+
+                }
+              }}>Delete</button>
+            </div>
+          ))}
+        </div>}
+      </div>
     </div>
     </>
   )
@@ -704,8 +823,9 @@ function Comment({ comment, level }) {
   );
 }
 
-function NewPost() {
+function NewPost({ postToEdit, onClose }) {
   const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, view, setView, user, setUser } = usePhreddit();
+  const isEditing = !!postToEdit;
   const sortedCommunities = [...communities].sort((a, b) => {
     const userIsLoggedIn = user !== "Guest" && Array.isArray(user.communities);
     if (!userIsLoggedIn) return 0;
@@ -715,11 +835,15 @@ function NewPost() {
     if (!aJoined && bJoined) return 1;
     return 0;
   });
-  const [community, setCommunityState] = useState(sortedCommunities[0]?.name || "");
-  const [title, setTitle] = useState("");
-  const [flair, setFlair] = useState("");
+  
+  const communityObj = postToEdit ? communities.find(c => c.postIDs.includes(postToEdit._id)) : null;
+  
+  const [community, setCommunityState] = useState(isEditing ? communityObj?.name : sortedCommunities[0]?.name || "");
+  const [title, setTitle] = useState(isEditing ? postToEdit.title : "");
+  const [flair, setFlair] = useState(isEditing && postToEdit.linkFlairID ? linkFlairs.find(f => f._id === postToEdit.linkFlairID)?.content || "" : "");
   const [newFlair, setNewFlair] = useState("");
-  const [content, setContent] = useState("");
+  const [content, setContent] = useState(isEditing ? postToEdit.content : "");
+  
   const handlePost = async () => {
     if (!title) {
       alert("Title is required.");
@@ -755,54 +879,64 @@ function NewPost() {
         console.log(err);
       }
       finalFlairID = flairID;
-    } else finalFlairID = finalFlairID._id;
+    } else finalFlairID = finalFlairID?._id;
     const hyperlinks = checkHyperLink(content);
     if(hyperlinks==="") return;
-    const com = communities.find(
-      c => c.name === community
-    );
-    const newPost = {
-      community:com,
-      title,
-      content: hyperlinks,
-      linkFlairID: finalFlairID,
-      postedDate: new Date(),
-      directCommentIDs: [],
-      commentIDs: [],
-      views: 0
-    };
-    let savedPostID;
-    try {
-      const res = await axios.post("http://127.0.0.1:8000/posts", newPost);
-      setPosts(sortByNewest(res.data.posts));
-      savedPostID = res.data.savedPostID;
-      const res1 = await axios.put("http://127.0.0.1:8000/communities", {communityID:com._id, id:savedPostID});
-      setCommunity(res1.data);
-      const u = await axios.get("http://127.0.0.1:8000/me");
-      setUser(u.data);
-    } catch(err) {
-      console.log(err);
+    const com = communities.find(c => c.name === community);
+    
+    if (isEditing) {
+      try {
+        const updatedPost = { ...postToEdit, title, content: hyperlinks, linkFlairID: finalFlairID };
+        await axios.put(`http://127.0.0.1:8000/posts/${postToEdit._id}`, updatedPost);
+        const res = await axios.get("http://127.0.0.1:8000/posts");
+        setPosts(res.data);
+        onClose();
+      } catch(err) {
+        alert(err.response?.data?.error || err.message);
+      }
+    } else {
+      const newPost = {
+        community:com,
+        title,
+        content: hyperlinks,
+        linkFlairID: finalFlairID,
+        postedDate: new Date(),
+        directCommentIDs: [],
+        commentIDs: [],
+        views: 0
+      };
+      let savedPostID;
+      try {
+        const res = await axios.post("http://127.0.0.1:8000/posts", newPost);
+        setPosts(sortByNewest(res.data.posts));
+        savedPostID = res.data.savedPostID;
+        const res1 = await axios.put("http://127.0.0.1:8000/communities", {communityID:com._id, id:savedPostID});
+        setCommunity(res1.data);
+        const u = await axios.get("http://127.0.0.1:8000/me");
+        setUser(u.data);
+      } catch(err) {
+        console.log(err);
+      }
+      setView("");
     }
-    setView("");
-  }
+  };
+  
   return (
     <>
     <div id="postForm">
-      <h2>Create Post</h2>
-      <label>Community*</label>
+      <h2>{isEditing ? "Edit" : "Create"} Post</h2>
+      {!isEditing && <><label>Community*</label>
       <select id="postCommunity"
       value={community}
-      onChange={(e) => setCommunityState(e.target.value)}
-      >
+      onChange={(e) => setCommunityState(e.target.value)}>
         {sortedCommunities.map(c => 
           <option key={c._id}>{c.name}</option>
         )}
-      </select>
+      </select></>}
       <label>Title*</label>
       <input id="postTitle"
       value={title}
-      onChange={(e) => setTitle(e.target.value)}
-      />
+      onChange={(e) => setTitle(e.target.value)}/>
       <label>Existing Link Flair</label>
       <select id="flairSelect"
       value={flair}
@@ -815,24 +949,27 @@ function NewPost() {
       <label>New Link Flair</label>
       <input id="newFlair"
       value={newFlair}
-      onChange={(e) => setNewFlair(e.target.value)}
-      />
-
+      onChange={(e) => setNewFlair(e.target.value)}/>
       <label>Content*</label>
       <textarea id="postContent"
       value={content}
       onChange={(e) => setContent(e.target.value)}></textarea>
-
-      <button id="submitPostBtn" onClick={handlePost}>Submit Post</button>
+      <div style={{display: 'flex', gap: '10px'}}>
+        <button id="submitPostBtn" onClick={handlePost}>{isEditing ? "Save" : "Submit"} Post</button>
+        {isEditing && <button onClick={onClose}>Cancel</button>}
+      </div>
     </div>
     </>
   )
 }
 
-function NewCommunity() {
+function NewCommunity({ communityToEdit, onClose }) {
   const { communities, setCommunity, view, setView, user, setUser } = usePhreddit();
-  const [name, setName] = useState("");
-  const [desc, setDesc] = useState("");
+  const isEditing = !!communityToEdit;
+  
+  const [name, setName] = useState(isEditing ? communityToEdit.name : "");
+  const [desc, setDesc] = useState(isEditing ? communityToEdit.description : "");
+  
   const handleCommunity = async () => {
     if (!name) {
       alert("Community name is required.");
@@ -852,53 +989,68 @@ function NewCommunity() {
     }
     const hyperlinks = checkHyperLink(desc);
     if(hyperlinks==="") return;
-    const newCommunity = {
-      name,
-      description: hyperlinks,
-      postIDs: [],
-      startDate: new Date()
-    };
-    try {
-      const res = await axios.post("http://127.0.0.1:8000/communities", newCommunity)
-      setCommunity(res.data);
-      const com = res.data.find(c=>c.name===name);
-      setView(com._id);
-      const u = await axios.get("http://127.0.0.1:8000/me");
-      setUser(u.data);
-    } catch(err) {
-      alert(err);
-    }
     
-  }
+    if (isEditing) {
+      try {
+        const updatedCommunity = { ...communityToEdit, name, description: hyperlinks };
+        await axios.put(`http://127.0.0.1:8000/communities/${communityToEdit._id}`, updatedCommunity);
+        const res = await axios.get("http://127.0.0.1:8000/communities");
+        setCommunity(res.data);
+        onClose();
+      } catch(err) {
+        alert(err.response?.data?.error || err.message);
+      }
+    } else {
+      const newCommunity = {
+        name,
+        description: hyperlinks,
+        postIDs: [],
+        startDate: new Date()
+      };
+      try {
+        const res = await axios.post("http://127.0.0.1:8000/communities", newCommunity)
+        setCommunity(res.data);
+        const com = res.data.find(c=>c.name===name);
+        setView(com._id);
+        const u = await axios.get("http://127.0.0.1:8000/me");
+        setUser(u.data);
+      } catch(err) {
+        alert(err);
+      }
+    }
+  };
+  
   return (
     <>
     <div id="communityForm">
-      <h2>Create Community</h2>
-
+      <h2>{isEditing ? "Edit" : "Create"} Community</h2>
       <label>Community Name*</label>
       <input id="communityName" type="text" 
-      value = {name}
-      onChange={(e)=>{setName(e.target.value)}}/>
-
+      value={name}
+      onChange={(e)=>setName(e.target.value)}/>
       <label>Description*</label>
       <textarea id="communityDesc"
-      value = {desc}
-      onChange={(e)=>{setDesc(e.target.value)}}></textarea>
-
-      <button id="engenderBtn" onClick={handleCommunity}>Engender Community</button>
+      value={desc}
+      onChange={(e)=>setDesc(e.target.value)}></textarea>
+      <div style={{display: 'flex', gap: '10px'}}>
+        <button id="engenderBtn" onClick={handleCommunity}>{isEditing ? "Save" : "Engender"} Community</button>
+        {isEditing && <button onClick={onClose}>Cancel</button>}
+      </div>
     </div>
     </>
   )
 }
 
-function NewComment() {
+function NewComment({ commentToEdit, onClose }) {
   const { posts, setPosts, comments, setComments, view, setView, user, setUser } = usePhreddit();
+  const isEditing = !!commentToEdit;
 
-  const [content, setContent] = useState("");
+  const [content, setContent] = useState(isEditing ? commentToEdit.content : "");
   const selectedPost = posts.find(p => p._id === view);
   const selectedComment = comments.find(c=>c._id===view);
   let postA;
   if(selectedComment) postA = "p"+findParentPost(selectedComment, comments, posts);
+  
   const handleComment = async () => {
     if(!content) {
       alert("Content is required");
@@ -910,53 +1062,69 @@ function NewComment() {
     }
     const hyperlinks = checkHyperLink(content);
     if(hyperlinks==="") return;
-    const newComment = {
-      parent: view,
-      parentModel: selectedPost ? "Post" : "Comment",
-      content: hyperlinks,
-      commentIDs: [],
-      commentedDate: new Date()
-    };
-    let savedCommentID;
-    try {
-      const res = await axios.post("http://127.0.0.1:8000/comments", newComment)
-      const comments = res.data.comments;
-      savedCommentID = res.data.savedCommentID;
-      setComments(comments);
-      const u = await axios.post("http://127.0.0.1:8000/me");
-      setUser(u.data);
-    } catch (err) {
-      console.log(err);
-    }
     
-    if(selectedPost) {
+    if (isEditing) {
       try {
-        const res = await axios.put("http://127.0.0.1:8000/posts", {postID: selectedPost._id, id:savedCommentID, parent: true})
-        setPosts(res.data);
-      } catch (err) {
-        console.log(err);
-      }
-    } else if(selectedComment) {
-      try {
-        const parentPost = findParentPost(selectedComment, comments, posts);
-        const res = await axios.put("http://127.0.0.1:8000/comments", {commentID:selectedComment._id, id:savedCommentID})
+        const updatedComment = { ...commentToEdit, content: hyperlinks };
+        await axios.put(`http://127.0.0.1:8000/comments/${commentToEdit._id}`, updatedComment);
+        const res = await axios.get("http://127.0.0.1:8000/comments");
         setComments(res.data);
-        const res2 = await axios.put("http://127.0.0.1:8000/posts", {postID: parentPost, id:savedCommentID, parent: false})
-        setPosts(res2.data);
+        onClose();
+      } catch(err) {
+        alert(err.response?.data?.error || err.message);
+      }
+    } else {
+      const newComment = {
+        parent: view,
+        parentModel: selectedPost ? "Post" : "Comment",
+        content: hyperlinks,
+        commentIDs: [],
+        commentedDate: new Date()
+      };
+      let savedCommentID;
+      try {
+        const res = await axios.post("http://127.0.0.1:8000/comments", newComment)
+        const comments = res.data.comments;
+        savedCommentID = res.data.savedCommentID;
+        setComments(comments);
+        const u = await axios.post("http://127.0.0.1:8000/me");
+        setUser(u.data);
       } catch (err) {
         console.log(err);
       }
+      
+      if(selectedPost) {
+        try {
+          const res = await axios.put("http://127.0.0.1:8000/posts", {postID: selectedPost._id, id:savedCommentID, parent: true})
+          setPosts(res.data);
+        } catch (err) {
+          console.log(err);
+        }
+      } else if(selectedComment) {
+        try {
+          const parentPost = findParentPost(selectedComment, comments, posts);
+          const res = await axios.put("http://127.0.0.1:8000/comments", {commentID:selectedComment._id, id:savedCommentID})
+          setComments(res.data);
+          const res2 = await axios.put("http://127.0.0.1:8000/posts", {postID: parentPost, id:savedCommentID, parent: false})
+          setPosts(res2.data);
+        } catch (err) {
+          console.log(err);
+        }
+      }
+      selectedPost?setView("p"+selectedPost._id):setView(postA);
     }
-    selectedPost?setView("p"+selectedPost._id):setView(postA);
-  }
+  };
+  
   return (
     <>
     <div id='commentForm'>
-        <h2>Add Comment</h2>
+        <h2>{isEditing ? "Edit" : "Add"} Comment</h2>
         <label>Content*</label>
-        <textarea id="commentContent" value={content} onChange={(e)=>{setContent(e.target.value)}}></textarea>
-
-        <button id="submitCommentBtn" onClick={handleComment}>Submit Comment</button>
+        <textarea id="commentContent" value={content} onChange={(e)=>setContent(e.target.value)}></textarea>
+        <div style={{display: 'flex', gap: '10px'}}>
+          <button id="submitCommentBtn" onClick={handleComment}>{isEditing ? "Save" : "Submit"} Comment</button>
+          {isEditing && <button onClick={onClose}>Cancel</button>}
+        </div>
     </div>
     </>
   )
