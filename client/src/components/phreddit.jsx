@@ -379,7 +379,7 @@ function Communities() {
   return (
     <>
     <div id="communities">
-      {communities.map((community)=> (
+      {sortedCommunities.map((community)=> (
         <a key={community._id} onClick={()=>{
           axios.get(`http://127.0.0.1:8000${community.url}`)
           .then((res)=>{
@@ -507,6 +507,11 @@ function Posts({ sortMode }) {
       search, setSearch, view, setView, user, setUser, users, setUsers } = usePhreddit();
   const selectedCommunity = communities.find(c=>c._id===view);
   const sortedPosts = sortPosts(posts, communities, user, comments, sortMode);
+  
+  const firstNonJoinedIndex = sortedPosts.findIndex(
+    post => !isJoinedPost(post, communities, user)
+  );
+  
   return (
     <div id="posts">
       <hr />
@@ -515,10 +520,19 @@ function Posts({ sortMode }) {
         <div id="memberCount">{selectedCommunity.memberCount} members</div>
       )}
       {sortedPosts
-      .map((post) => {
+      .map((post, index) => {
         const community = communities.find(c => c.postIDs.includes(post._id));
         return (
           <div key={post._id}>
+            {index === firstNonJoinedIndex && firstNonJoinedIndex !== -1 && (
+              <>
+                <hr />
+                <div style={{textAlign: 'center', color: '#888', fontSize: '0.9em', margin: '10px 0'}}>
+                  Other Posts
+                </div>
+                <hr />
+              </>
+            )}
             <VoteButtons
               model="Post"
               id={post._id}
@@ -820,7 +834,7 @@ function NewPost() {
 }
 
 function NewCommunity() {
-  const { communities, setCommunity, view, setView } = usePhreddit();
+  const { communities, setCommunity, view, setView, user, setUser } = usePhreddit();
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [username, setUsername] = useState("");
@@ -841,24 +855,21 @@ function NewCommunity() {
       alert("Description must be less than 500 characters.");
       return;
     }
-    if(!username) {
-      alert("Username is required");
-      return;
-    }
     const hyperlinks = checkHyperLink(desc);
     if(hyperlinks==="") return;
     const newCommunity = {
       name,
       description: hyperlinks,
       postIDs: [],
-      startDate: new Date(),
-      members: [username]
+      startDate: new Date()
     };
     try {
       const res = await axios.post("http://127.0.0.1:8000/communities", newCommunity)
       setCommunity(res.data);
+      const u = await axios.get("http://127.0.0.1:8000/me");
+      setUser(u);
     } catch(err) {
-      console.log(err);
+      alert(err);
     }
     setView("");
   }
@@ -876,11 +887,6 @@ function NewCommunity() {
       <textarea id="communityDesc"
       value = {desc}
       onChange={(e)=>{setDesc(e.target.value)}}></textarea>
-
-      <label>Creator Username*</label>
-      <input id="communityUser" type="text"
-      value = {username}
-      onChange={(e)=>{setUsername(e.target.value)}}/>
 
       <button id="engenderBtn" onClick={handleCommunity}>Engender Community</button>
     </div>

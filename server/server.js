@@ -19,6 +19,17 @@ const validEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
 
+const sanitizeUser = (user) => {
+  if (!user) return null;
+  const obj = user.toObject ? user.toObject() : { ...user };
+  delete obj.password;
+  return obj;
+};
+
+const sanitizeUsers = (users) => {
+  return users.map((user) => sanitizeUser(user));
+};
+
 const mongoose = require("mongoose");
 
 mongoose.connect("mongodb://127.0.0.1:27017/phreddit")
@@ -58,7 +69,7 @@ app.get("/", function (req, res) {
 
 app.get("/users", authenticate, async (req, res) => {
     const users = await User.find();
-    res.json(users);
+    res.json(sanitizeUsers(users));
 });
 app.post("/users", async (req, res)=> {
     const newUser = new User(req.body);
@@ -102,7 +113,7 @@ app.post("/users", async (req, res)=> {
     console.log(newUser.voted);
     const result = await newUser.save();
     const users = await User.find();
-    res.json(users);
+    res.json(sanitizeUsers(users));
 });
 
 app.post("/login", async (req,res)=> {
@@ -493,7 +504,7 @@ app.get("/communities/:id", async (req, res) => {
         console.log(err);
     }
 });
-app.post("/communities", async (req,res) => {
+app.post("/communities", authenticate, async (req,res) => {
     const newCommunity = new Community(req.body);
     if (!newCommunity.name) {
       res.status(400).json({error: "Community name is required."});
@@ -501,6 +512,11 @@ app.post("/communities", async (req,res) => {
     }
     if (newCommunity.name.length > 100) {
       res.status(400).json({error: "Community name must be less than 100 characters."});
+      return;
+    }
+    const existingCommunity = await Community.findOne({name: newCommunity.name});
+    if (existingCommunity) {
+      res.status(400).json({error: "Community name already exists."});
       return;
     }
     if (!newCommunity.description) {
@@ -511,11 +527,12 @@ app.post("/communities", async (req,res) => {
       res.status(400).json({error: "Description must be less than 500 characters."});
       return;
     }
-    if(!newCommunity||newCommunity.members.length==0) {
-      res.status(400).json({error: "Username is required"});
-      return;
-    }
+    newCommunity.members.push(req.user.displayName);
     const result = await newCommunity.save();
+    const user = await User.findByIdAndUpdate(req.user.userId,
+        {$push:{communities:result._id},
+        $push:{communitiesCreated:result._id}}
+    );
     const communities = await Community.find();
     res.json(communities);
 });
