@@ -36,22 +36,22 @@ export default function VoteButtons({ model, id, upVotes=0, downVotes=0, user })
 
   return (
     <div className="vote-buttons">
-      <span>{upvote}</span>
-      <button
+      <span>{"Upvotes: "+upvote+" "}</span>
+      {user!=="Guest"&&<button
         onClick={() => handleVote('up')}
         disabled={loading}
         className={userVote === 'up' ? 'vote-active' : ''}
       >
         ▲
-      </button>
-      <button
+      </button>}
+      {user!=="Guest"&&<button
         onClick={() => handleVote('down')}
         disabled={loading}
         className={userVote === 'down' ? 'vote-active' : ''}
       >
         ▼
-      </button>
-      <span>{downvote}</span>
+      </button>}
+      <span>{"Downvotes: "+downvote+" "}</span>
     </div>
   );
 }

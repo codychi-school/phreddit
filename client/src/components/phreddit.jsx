@@ -1,7 +1,8 @@
 import {useState, useEffect, useRef} from 'react';
 import axios from 'axios';
 import Timestamp from './timestamp';
-import VoteButtons from './VoteButtons'
+import VoteButtons from './VoteButtons';
+import { usePhreddit } from './PhredditContext';
 
 const sortByNewest = (posts) => {
   return [...posts].sort((a, b) => new Date(b.postedDate) - new Date(a.postedDate));
@@ -12,102 +13,52 @@ const validEmail = (email) => {
 axios.defaults.withCredentials = true;
 
 export default function Phreddit() {
-    const [posts, setPosts] = useState([]);
-    const [communities, setCommunity] = useState([]);
-    const [linkFlairs, setLinkFlairs] = useState([]);
-    const [comments, setComments] = useState([]);
-    const [user, setUser] = useState(null)
-    const [users, setUsers] = useState([]);
-    const [view, setView] = useState("");
-    const [search, setSearch] = useState("");
+    const {
+        posts,
+        setPosts,
+        communities,
+        setCommunity,
+        linkFlairs,
+        setLinkFlairs,
+        comments,
+        setComments,
+        user,
+        setUser,
+        users,
+        setUsers,
+        view,
+        setView,
+        search,
+        setSearch
+    } = usePhreddit();
     
-    useEffect(() => {
-      axios.get("http://127.0.0.1:8000/communities")
-      .then((res)=>{
-        setCommunity(res.data);
-      })
-      .catch((err)=>{
-        console.log(err)
-      })
-    }, []);
-
-    useEffect(() => {
-      axios.get("http://127.0.0.1:8000/posts")
-      .then((res)=>{
-        setPosts(sortByNewest(res.data));
-      })
-      .catch((err)=>{
-        console.log(err)
-      })
-    }, []);
-
-    useEffect(() => {
-      axios.get("http://127.0.0.1:8000/linkFlairs")
-      .then((res)=>{
-        setLinkFlairs(res.data);
-      })
-      .catch((err)=>{
-        console.log(err)
-      })
-    }, []);
-
-    useEffect(() => {
-      axios.get("http://127.0.0.1:8000/comments")
-      .then((res)=>{
-        setComments(res.data);
-      })
-      .catch((err)=>{
-        console.log(err)
-      })
-    }, []);
-    useEffect(() => {
-    axios.get("http://127.0.0.1:8000/me")
-        .then(res => {
-            setUser(res.data);
-        })
-        .catch(() => {
-            setUser(null);
-        });
-}, []);
     const selectedPost = posts.find(p => p._id === view);
     const selectedCommunity = communities.find(c=>c._id===view);
     const selectedComment = comments.find(c=>c._id===view);
   return (
     <>
-      {(!user)&&(view==="Welcome"||view==="")&&<Welcome view={view} setView={setView} user={user} setUser={setUser}/>}
-      {(!user||user==="Guest")&&view==="Register"&&<Register view={view} setView={setView} users={users} setUsers={setUsers}/>}
-      {(!user||user==="Guest")&&view==="Login"&&<Login view={view} setView={setView} user={user} setUser={setUser}/>}
+      {(!user)&&(view==="Welcome"||view==="")&&<Welcome />}
+      {(!user||user==="Guest")&&view==="Register"&&<Register />}
+      {(!user||user==="Guest")&&view==="Login"&&<Login />}
       {user&&view!=="Register"&&view!=="Login"&&
       <div>
-      <Header view={view} setView={setView} posts={posts} setPosts={setPosts}
-      search={search} setSearch={setSearch} communities={communities} setCommunity={setCommunity}
-      user={user} setUser={setUser}/>
+      <Header />
       <hr/>
       <div id="main">
-        <NavBar view={view} setView={setView} communities={communities} setCommunity={setCommunity}
-        posts={posts} setPosts={setPosts} search={search} setSearch={setSearch} user={user} setUser={setUser}/>
+        <NavBar />
         <div id="divider"/>
-        {(view===""||view.startsWith("p")||selectedCommunity)&&(<Content view={view} setView={setView} 
-        posts={posts} setPosts={setPosts} communities={communities} setCommunity={setCommunity}
-        linkFlairs={linkFlairs} setLinkFlairs={setLinkFlairs}
-        comments={comments} setComments={setComments}
-        search={search} setSearch={setSearch}/>)}
-        {view==="NewPost"&&(<NewPost posts={posts} setPosts={setPosts}
-        communities={communities} setCommunity={setCommunity}
-        linkFlairs={linkFlairs} setLinkFlairs={setLinkFlairs}
-        view={view} setView={setView}/>)}
-        {view==="NewCommunity"&&(<NewCommunity communities={communities} setCommunity={setCommunity}
-        view={view} setView={setView}/>)}
-        {(selectedPost||selectedComment)&&<NewComment posts={posts} setPosts={setPosts}
-        comments={comments} setComments={setComments}
-        view={view} setView={setView}/>}
+        {(view===""||view.startsWith("p")||selectedCommunity)&&(<Content />)}
+        {view==="NewPost"&&(<NewPost />)}
+        {view==="NewCommunity"&&(<NewCommunity />)}
+        {(selectedPost||selectedComment)&&<NewComment />}
       </div>
       </div>}
     </>
   );
 }
 
-function Welcome(props) {
+function Welcome() {
+    const { view, setView, user, setUser } = usePhreddit();
     return (
         <>
         <title>Welcome to Phreddit</title>
@@ -122,15 +73,15 @@ function Welcome(props) {
                     <div className="welcome-sub">Join the community or browse as a guest</div>
 
                     <div className="action-buttons">
-                        <button id="registerBtn" onClick={()=>props.setView("Register")}>
+                        <button id="registerBtn" onClick={()=>setView("Register")}>
                             Register as new user
                         </button>
-                        <button id="loginBtn" onClick={()=>props.setView("Login")}>
+                        <button id="loginBtn" onClick={()=>setView("Login")}>
                             Log in
                         </button>
                         <button id="guestBtn" className="guest-btn" onClick={()=>{
-                            props.setUser("Guest");
-                            props.setView("");
+                            setUser("Guest");
+                            setView("");
                         }}>
                             Continue as guest
                         </button>
@@ -147,7 +98,8 @@ function Welcome(props) {
     )
 }
 
-function Register(props) {
+function Register() {
+    const { view, setView, users, setUsers } = usePhreddit();
     const [first, setFirst] = useState("");
     const [last, setLast] = useState("");
     const [display, setDisplay] = useState("");
@@ -198,11 +150,11 @@ function Register(props) {
       }
       try{
         const res = await axios.post("http://127.0.0.1:8000/users", newUser)
-        props.setUsers(res.data);
+        setUsers(res.data);
       } catch(e) {
         console.log(e);
       }
-      props.setView("Welcome");
+      setView("Welcome");
     }
     return (
     <>
@@ -240,7 +192,8 @@ function Register(props) {
     )
 }
 
-function Login(props) {
+function Login() {
+    const { view, setView, user, setUser } = usePhreddit();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const handleLogin = async()=>{
@@ -254,8 +207,8 @@ function Login(props) {
         }
         try {
             const res = await axios.post("http://127.0.0.1:8000/login", {email,password});
-            props.setUser(res.data);
-            props.setView("");
+            setUser(res.data);
+            setView("");
         } catch(e) {
             const status = e.response.status;
             const errorMessage = e.response.data.error;
@@ -281,24 +234,25 @@ function Login(props) {
     )
 }
 
-function Header(props) {
+function Header() {
+  const { view, setView, posts, setPosts, search, setSearch, communities, setCommunity, user, setUser } = usePhreddit();
   return (
     <>
       <div id="header" className="phreddit">
         <h1 id="logo" onClick={()=>{
-          props.setView("");
-          props.setSearch("");
-          if(props.user==="Guest") props.setUser();
+          setView("");
+          setSearch("");
+          if(user==="Guest") setUser();
           axios.get("http://127.0.0.1:8000/posts")
           .then((res)=>{
-            props.setPosts(sortByNewest(res.data));
+            setPosts(sortByNewest(res.data));
           })
           .catch((err)=>{
             console.log(err)
           });
           axios.get("http://127.0.0.1:8000/communities")
           .then((res)=>{
-            props.setCommunity(res.data);
+            setCommunity(res.data);
           })
           .catch((err)=>{
             console.log(err)
@@ -309,8 +263,8 @@ function Header(props) {
           if (e.key === "Enter") {
             axios.get(`http://127.0.0.1:8000/posts?search=${e.target.value}`)
             .then((res)=>{
-              props.setPosts(sortByNewest(res.data));
-              props.setSearch(e.target.value);
+              setPosts(sortByNewest(res.data));
+              setSearch(e.target.value);
             })
             .catch((err)=>{
               console.log(err)
@@ -318,41 +272,42 @@ function Header(props) {
           }
         }}/>
         <button id="postButton" onClick={()=>{
-            if(props.user!=="Guest")props.setView("NewPost")
+            if(user!=="Guest")setView("NewPost")
         }}
-          className={props.view==="NewPost"?"active-link":""}>Create Post</button>
+          className={view==="NewPost"?"active-link":""}>Create Post</button>
         <button id="userButton" onClick={()=>{
-            if(props.user!=="Guest") {
+            if(user!=="Guest") {
 
             }
-        }}>{props.user==="Guest"?"Guest":props.user.displayName}</button>
-        {props.user!=="Guest"&&<button id="logout" onClick={async ()=>{
+        }}>{user==="Guest"?"Guest":user.displayName}</button>
+        {user!=="Guest"&&<button id="logout" onClick={async ()=>{
             await axios.post("http://127.0.0.1:8000/logout");
-            props.setUser();
+            setUser();
         }}>Log Out</button>}
       </div>
     </>
   );
 }
 
-function NavBar(props) {
-  const isActive = props.view === ""&&!props.search;
+function NavBar() {
+  const { view, setView, communities, setCommunity, posts, setPosts, search, setSearch, user } = usePhreddit();
+  const isActive = view === ""&&!search;
   return (
     <>
     <div id="navbar">
       <a id="home" onClick={()=>{
-        props.setView("");
-        props.setSearch("");
+        setView("");
+        setSearch("");
         axios.get("http://127.0.0.1:8000/posts")
         .then((res)=>{
-          props.setPosts(sortByNewest(res.data));
+          setPosts(sortByNewest(res.data));
         })
         .catch((err)=>{
           console.log(err)
         });
         axios.get("http://127.0.0.1:8000/communities")
         .then((res)=>{
-          props.setCommunity(res.data);
+          setCommunity(res.data);
         })
         .catch((err)=>{
           console.log(err)
@@ -362,24 +317,23 @@ function NavBar(props) {
       <hr/>
       <h2>Communities</h2>
       <button id="createCommunity" onClick={()=>{
-        if(props.user!=="Guest")props.setView("NewCommunity")
+        if(user!=="Guest")setView("NewCommunity")
     }}
-        className={props.view==="NewCommunity"?"active-link":""}>Create Community</button>
-      <Communities communities={props.communities} setCommunity={props.setCommunity} 
-      posts={props.posts} setPosts={props.setPosts}
-      view={props.view} setView={props.setView} user={props.user}/>
+        className={view==="NewCommunity"?"active-link":""}>Create Community</button>
+      <Communities />
     </div>
     </>
   )
 }
 
-function Communities(props) {
-    const selectedCommunity = props.communities.find(c=>c._id===props.view);
-    const sortedCommunities = [...props.communities].sort((a, b) => {
-    const userIsLoggedIn = props.user!=="Guest" && Array.isArray(props.user.communities);
+function Communities() {
+    const { communities, setCommunity, posts, setPosts, view, setView, user } = usePhreddit();
+    const selectedCommunity = communities.find(c=>c._id===view);
+    const sortedCommunities = [...communities].sort((a, b) => {
+    const userIsLoggedIn = user!=="Guest" && Array.isArray(user.communities);
         if (!userIsLoggedIn) return 0;
-        const aJoined = props.user.communities.includes(a._id);
-        const bJoined = props.user.communities.includes(b._id);
+        const aJoined = user.communities.includes(a._id);
+        const bJoined = user.communities.includes(b._id);
 
         if (aJoined && !bJoined) return -1;
         if (!aJoined && bJoined) return 1;
@@ -388,12 +342,12 @@ function Communities(props) {
   return (
     <>
     <div id="communities">
-      {props.communities.map((community)=> (
+      {communities.map((community)=> (
         <a key={community._id} onClick={()=>{
           axios.get(`http://127.0.0.1:8000${community.url}`)
           .then((res)=>{
-            props.setPosts(sortByNewest(res.data));
-            props.setView(community._id);
+            setPosts(sortByNewest(res.data));
+            setView(community._id);
           })
           .catch((err)=>{
             console.log(err)
@@ -407,7 +361,8 @@ function Communities(props) {
   )
 }
 
-function Content(props) {
+function Content() {
+  const { view, setView, posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, comments, setComments, search, setSearch } = usePhreddit();
   const [allPosts, setAllPosts] = useState([]);
   useEffect(()=>{
     axios.get("http://127.0.0.1:8000/posts")
@@ -418,49 +373,49 @@ function Content(props) {
       console.log(err)
     })
   }, []);
-  const selectedPost = props.posts.find(p => p._id === props.view.substring(1));
-  const selectedCommunity = props.communities.find(c=>c._id===props.view);
+  const selectedPost = posts.find(p => p._id === view.substring(1));
+  const selectedCommunity = communities.find(c=>c._id===view);
   return (
     <>
     <div id="content">
       <div id="postHeader">
-        {!props.search&&
-        props.view===""&&props.posts.length==allPosts.length&&<h2 id="pageHeader">All Posts</h2>}
+        {!search&&
+        view===""&&posts.length==allPosts.length&&<h2 id="pageHeader">All Posts</h2>}
         {selectedCommunity&&
         <div>
           <h2 id="pageHeader">{selectedCommunity.name}</h2>
           <p>{renderWithLinks(selectedCommunity.description)}</p>
         </div>}
-        {props.view===""&&props.search&& (
+        {view===""&&search&& (
           <div>
             <h2 id="pageHeader">
-              {props.posts.length === 0
-                ? `No results found for: ${props.search}`
-                : `Results for: ${props.search}`}
+              {posts.length === 0
+                ? `No results found for: ${search}`
+                : `Results for: ${search}`}
             </h2>
           </div>
         )}
-        {(props.view===""||selectedCommunity)&&<div id="sortPostButtons">
+        {(view===""||selectedCommunity)&&<div id="sortPostButtons">
           <button id="newestPosts" onClick={()=>{
-            props.setPosts(
-              [...props.posts].sort(
+            setPosts(
+              [...posts].sort(
                 (a, b) => new Date(b.postedDate) - new Date(a.postedDate)
               )
             );
           }}>Newest</button>
           <button id="oldestPosts" onClick={()=>{
-            props.setPosts(
-              [...props.posts].sort(
+            setPosts(
+              [...posts].sort(
                 (a, b) => new Date(a.postedDate) - new Date(b.postedDate)
               )
             );
           }}>Oldest</button>
           <button id="activePosts" onClick={()=>{
-            props.setPosts(
-              [...props.posts].sort(
+            setPosts(
+              [...posts].sort(
                 (a, b) => {
-                  const dateA = getPostActivityDate(a, props.comments);
-                  const dateB = getPostActivityDate(b, props.comments);
+                  const dateA = getPostActivityDate(a, comments);
+                  const dateB = getPostActivityDate(b, comments);
                   return dateB - dateA;
                 }                  
               )
@@ -469,26 +424,21 @@ function Content(props) {
         </div>}
       </div>
       
-      {(props.view===""||selectedCommunity)&&<Posts posts={props.posts} setPosts={props.setPosts} 
-      communities={props.communities} setCommunity={props.setCommunity}
-      linkFlairs={props.linkFlairs} setlinkFlairs={props.setLinkFlairs}
-      comments={props.comments} setComments={props.setComments}
-      search={props.search} setSearch={props.setSearch}
-      view={props.view} setView={props.setView}/>}
+      {(view===""||selectedCommunity)&&<Posts />}
       {selectedPost &&(() => {
-        const community = props.communities.find(c => c.postIDs.includes(selectedPost._id));
+        const community = communities.find(c => c.postIDs.includes(selectedPost._id));
         return (
           <Post
             post={selectedPost}
-            posts={props.posts}
-            setPosts={props.setPosts}
-            linkFlairs={props.linkFlairs} 
-            setLinkFlairs={props.setLinkFlairs}
+            posts={posts}
+            setPosts={setPosts}
+            linkFlairs={linkFlairs} 
+            setLinkFlairs={setLinkFlairs}
             community={community}
-            view={props.view}
-            setView={props.setView}
-            comments={props.comments}
-            setComments={props.setComments}
+            view={view}
+            setView={setView}
+            comments={comments}
+            setComments={setComments}
           />
         );
       })()}
@@ -518,18 +468,19 @@ function getPostActivityDate(post, comments) {
   return latest;
 };
 
-function Posts(props) {
-    const selectedCommunity = props.communities.find(c=>c._id===props.view);
+function Posts() {
+    const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, comments, setComments, search, setSearch, view, setView, user } = usePhreddit();
+  const selectedCommunity = communities.find(c=>c._id===view);
   return (
     <div id="posts">
       <hr />
-      <div id="postCount">{props.posts.length} posts</div>
+      <div id="postCount">{posts.length} posts</div>
       {selectedCommunity && (
         <div id="memberCount">{selectedCommunity.memberCount} members</div>
       )}
-      {props.posts
+      {posts
       .map((post) => {
-        const community = props.communities.find(c => c.postIDs.includes(post._id));
+        const community = communities.find(c => c.postIDs.includes(post._id));
         return (
           <div key={post._id}>
             <VoteButtons
@@ -537,25 +488,25 @@ function Posts(props) {
               id={post._id}
               upVotes={post.upvotes}
               downVotes={post.downvotes}
-              user={props.user}
+              user={user}
             />
-            <div className='post' onClick={() => {props.setView("p"+post._id);}}>
+            <div className='post' onClick={() => {setView("p"+post._id);}}>
             <div className="post-meta">
               {community?.name || "Unknown"} | {post.postedBy} | <Timestamp d={post.postedDate}/>
             </div>
             <div className="post-title">
               {post.title}
             </div>
-            {post.linkFlairID && props.linkFlairs.find(f => f._id === post.linkFlairID) && (
+            {post.linkFlairID && linkFlairs.find(f => f._id === post.linkFlairID) && (
               <div className="post-flair">
-                {props.linkFlairs.find(f => f._id === post.linkFlairID).content}
+                {linkFlairs.find(f => f._id === post.linkFlairID).content}
               </div>
             )}
             <div className="post-preview">
               {renderWithLinks(post.content.substring(0, 80) + (post.content.length > 80 ? "..." : ""))}
             </div>
             <div className="post-stats">
-              Views: {post.views} | Comments: {props.comments.length>0&&post.commentCount}
+              Views: {post.views} | Comments: {comments.length>0&&post.commentCount}
             </div>
             </div>
           </div>
@@ -565,44 +516,46 @@ function Posts(props) {
   );
 }
 
-function Post(props) {
+function Post({ post, community, view, setView }) {
+  const { posts, setPosts, linkFlairs, setLinkFlairs, comments, setComments, user } = usePhreddit();
   const hasRun = useRef(false);
   useEffect(() => {
     const updatePosts = async () =>{
       if(hasRun.current) return;
       hasRun.current = true;
       try {
-        const res = await axios.put("http://127.0.0.1:8000/posts/views", {postID: props.post._id});
-        props.setPosts(res.data);
+        const res = await axios.put("http://127.0.0.1:8000/posts/views", {postID: post._id});
+        setPosts(res.data);
       } catch (err) {
         console.log(err);
       }
     }
     updatePosts();
   }, []);
-  const flairObj = props.post.linkFlairID
-    ? props.linkFlairs.find(f => f._id === props.post.linkFlairID)
+  const flairObj = post.linkFlairID
+    ? linkFlairs.find(f => f._id === post.linkFlairID)
     : null;
   return (
     <div id="postView">
       
       <div className="post-meta">
-        {props.community.name} | <Timestamp d={props.post.postedDate}/>
+        {community.name} | <Timestamp d={post.postedDate}/>
       </div>
 
       <div className="post-user">
-        {props.post.postedBy}
+        {post.postedBy}
       </div>
 
       <VoteButtons
         model="Post"
-        id={props.post._id}
-        upVotes={props.post.upvotes}
-        downVotes={props.post.downvotes}
+        id={post._id}
+        upVotes={post.upvotes}
+        downVotes={post.downvotes}
+        user={user}
       />
 
       <h2 className="post-title">
-        {props.post.title}
+        {post.title}
       </h2>
 
       {flairObj && (
@@ -612,26 +565,26 @@ function Post(props) {
       )}
 
       <div className="post-content">
-        {renderWithLinks(props.post.content)}
+        {renderWithLinks(post.content)}
       </div>
 
       <div className="post-stats">
-        Views: {props.post.views} | Comments: {props.post.commentCount}
+        Views: {post.views} | Comments: {post.commentCount}
       </div>
 
       <button
         className="commentButton"
-        onClick={() => {props.setView(props.post._id);}}
+        onClick={() => {setView(post._id);}}
       >
         Add a comment
       </button>
       <CommentList
-        commentIDs={props.post.directCommentIDs}
+        commentIDs={post.directCommentIDs}
         level={0}
-        comments={props.comments}
-        setComments={props.setComments}
-        view={props.view}
-        setView={props.setView}
+        comments={comments}
+        setComments={setComments}
+        view={view}
+        setView={setView}
       />
 
       <hr />
@@ -639,7 +592,8 @@ function Post(props) {
     </div>
   );
 }
-function CommentList({ commentIDs, level, comments, setComments, view, setView}) {
+function CommentList({ commentIDs, level }) {
+  const { comments, setComments, view, setView } = usePhreddit();
   const comments1 = commentIDs
     .map(id => comments.find(c => c._id === id))
     .filter(c => c !== undefined)
@@ -661,7 +615,8 @@ function CommentList({ commentIDs, level, comments, setComments, view, setView})
     </div>
   );
 }
-function Comment({ comment, level, comments, setComments, view, setView}) {
+function Comment({ comment, level }) {
+  const { comments, setComments, view, setView, user } = usePhreddit();
   return (
     <div style={{ marginLeft: `${level * 20}px`, marginTop: "10px" }}>
       <VoteButtons
@@ -669,6 +624,7 @@ function Comment({ comment, level, comments, setComments, view, setView}) {
         id={comment._id}
         upVotes={comment.upvotes}
         downVotes={comment.downvotes}
+        user={user}
       />
       <div>
         {comment.commentedBy} | <Timestamp d={comment.commentedDate}/>
@@ -687,8 +643,9 @@ function Comment({ comment, level, comments, setComments, view, setView}) {
   );
 }
 
-function NewPost(props) {
-  const [community, setCommunity] = useState(props.communities[0].name);
+function NewPost() {
+  const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, view, setView } = usePhreddit();
+  const [community, setCommunityState] = useState(communities[0]?.name || "");
   const [title, setTitle] = useState("");
   const [flair, setFlair] = useState("");
   const [newFlair, setNewFlair] = useState("");
@@ -719,7 +676,7 @@ function NewPost(props) {
       alert("Only one flair may be applied per post.");
       return;
     }
-    let finalFlairID = props.linkFlairs.find(f=>f.content===flair);
+    let finalFlairID = linkFlairs.find(f=>f.content===flair);
     if (newFlair) {
       const flairObj = {
         content: newFlair
@@ -727,7 +684,7 @@ function NewPost(props) {
       let flairID;
       try{
         const res = await axios.post("http://127.0.0.1:8000/linkFlairs", flairObj);
-        props.setLinkFlairs(res.data.linkFlairs);
+        setLinkFlairs(res.data.linkFlairs);
         flairID = res.data.id;
       } catch(err) {
         console.log(err);
@@ -736,7 +693,7 @@ function NewPost(props) {
     } else finalFlairID = finalFlairID._id;
     const hyperlinks = checkHyperLink(content);
     if(hyperlinks==="") return;
-    const com = props.communities.find(
+    const com = communities.find(
       c => c.name === community
     );
     const newPost = {
@@ -753,7 +710,7 @@ function NewPost(props) {
     let savedPostID;
     try {
       const res = await axios.post("http://127.0.0.1:8000/posts", newPost);
-      props.setPosts(sortByNewest(res.data.posts));
+      setPosts(sortByNewest(res.data.posts));
       savedPostID=res.data.savedPostID;
     } catch(err) {
       console.log(err);
@@ -762,11 +719,11 @@ function NewPost(props) {
     
     try{
       const res = await axios.put("http://127.0.0.1:8000/communities", {communityID:com._id, id:savedPostID});
-      props.setCommunity(res.data);
+      setCommunity(res.data);
     } catch(err) {
       console.log(err);
     }
-    props.setView("");
+    setView("");
   }
   return (
     <>
@@ -775,9 +732,9 @@ function NewPost(props) {
       <label>Community*</label>
       <select id="postCommunity"
       value={community}
-      onChange={(e) => setCommunity(e.target.value)}
+      onChange={(e) => setCommunityState(e.target.value)}
       >
-        {props.communities.map(c => 
+        {communities.map(c => 
           <option key={c._id}>{c.name}</option>
         )}
       </select>
@@ -791,7 +748,7 @@ function NewPost(props) {
       value={flair}
       onChange={(e) => setFlair(e.target.value)}>
         <option value="">None</option>
-        {props.linkFlairs.map(f =>
+        {linkFlairs.map(f =>
           <option key={f._id}>{f.content}</option>
         )}
       </select>
@@ -817,7 +774,8 @@ function NewPost(props) {
   )
 }
 
-function NewCommunity(props) {
+function NewCommunity() {
+  const { communities, setCommunity, view, setView } = usePhreddit();
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
   const [username, setUsername] = useState("");
@@ -853,11 +811,11 @@ function NewCommunity(props) {
     };
     try {
       const res = await axios.post("http://127.0.0.1:8000/communities", newCommunity)
-      props.setCommunity(res.data);
+      setCommunity(res.data);
     } catch(err) {
       console.log(err);
     }
-    props.setView("");
+    setView("");
   }
   return (
     <>
@@ -885,14 +843,15 @@ function NewCommunity(props) {
   )
 }
 
-function NewComment(props) {
+function NewComment() {
+  const { posts, setPosts, comments, setComments, view, setView } = usePhreddit();
 
   const [content, setContent] = useState("");
   const [username, setUsername] = useState("");
-  const selectedPost = props.posts.find(p => p._id === props.view);
-  const selectedComment = props.comments.find(c=>c._id===props.view);
+  const selectedPost = posts.find(p => p._id === view);
+  const selectedComment = comments.find(c=>c._id===view);
   let postA;
-  if(selectedComment) postA = "p"+findParentPost(selectedComment, props.comments, props.posts);
+  if(selectedComment) postA = "p"+findParentPost(selectedComment, comments, posts);
   const handleComment = async () => {
     if(!content) {
       alert("Content is required");
@@ -909,7 +868,7 @@ function NewComment(props) {
     const hyperlinks = checkHyperLink(content);
     if(hyperlinks==="") return;
     const newComment = {
-      parent: props.view,
+      parent: view,
       parentModel: selectedPost ? "Post" : "Comment",
       content: hyperlinks,
       commentIDs: [],
@@ -921,7 +880,7 @@ function NewComment(props) {
       const res = await axios.post("http://127.0.0.1:8000/comments", newComment)
       const comments = res.data.comments;
       savedCommentID = res.data.savedCommentID;
-      props.setComments(comments);
+      setComments(comments);
     } catch (err) {
       console.log(err);
     }
@@ -929,22 +888,22 @@ function NewComment(props) {
     if(selectedPost) {
       try {
         const res = await axios.put("http://127.0.0.1:8000/posts", {postID: selectedPost._id, id:savedCommentID, parent: true})
-        props.setPosts(res.data);
+        setPosts(res.data);
       } catch (err) {
         console.log(err);
       }
     } else if(selectedComment) {
       try {
-        const parentPost = findParentPost(selectedComment, props.comments, props.posts);
+        const parentPost = findParentPost(selectedComment, comments, posts);
         const res = await axios.put("http://127.0.0.1:8000/comments", {commentID:selectedComment._id, id:savedCommentID})
-        props.setComments(res.data);
+        setComments(res.data);
         const res2 = await axios.put("http://127.0.0.1:8000/posts", {postID: parentPost, id:savedCommentID, parent: false})
-        props.setPosts(res2.data);
+        setPosts(res2.data);
       } catch (err) {
         console.log(err);
       }
     }
-    selectedPost?props.setView("p"+selectedPost._id):props.setView(postA);
+    selectedPost?setView("p"+selectedPost._id):setView(postA);
   }
   return (
     <>

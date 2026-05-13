@@ -306,11 +306,11 @@ app.put("/posts/vote", authenticate, async (req, res) => {
             if (vote === 1) {
                 post=await Post.findByIdAndUpdate(id, {
                     $inc: { upvotes: -1 }
-                },{ new: true });
+                },{ returnDocument: 'after' });
             } else {
                 post=await Post.findByIdAndUpdate(id, {
                     $inc: { downvotes: -1 }
-                },{ new: true });
+                },{ returnDocument: 'after' });
             }
         } else {
             await User.findOneAndUpdate(
@@ -323,7 +323,7 @@ app.put("/posts/vote", authenticate, async (req, res) => {
             post=await Post.findByIdAndUpdate(
                 id,
                 {$inc: {upvotes: vote, downvotes: -vote}},
-                { new: true }
+                { returnDocument: 'after' }
             )
         }
     } else {
@@ -340,11 +340,11 @@ app.put("/posts/vote", authenticate, async (req, res) => {
         if (vote === 1) {
             post=await Post.findByIdAndUpdate(id, {
                 $inc: { upvotes: 1 }
-            },{ new: true });
+            },{ returnDocument: 'after' });
         } else {
             post=await Post.findByIdAndUpdate(id, {
                 $inc: { downvotes: 1 }
-            },{ new: true });
+            },{ returnDocument: 'after' });
         }
     }
     if (!post) {
@@ -367,11 +367,11 @@ app.put("/comments/vote", authenticate, async (req, res) => {
             if (vote === 1) {
                 comment=await Comment.findByIdAndUpdate(id, {
                     $inc: { upvotes: -1 }
-                },{ new: true });
+                },{ returnDocument: 'after' });
             } else {
                 comment=await Comment.findByIdAndUpdate(id, {
                     $inc: { downvotes: -1 }
-                },{ new: true });
+                },{ returnDocument: 'after' });
             }
         } else {
             await User.findOneAndUpdate(
@@ -384,7 +384,7 @@ app.put("/comments/vote", authenticate, async (req, res) => {
             comment=await Comment.findByIdAndUpdate(
                 id,
                 {$inc: {upvotes: vote, downvotes: -vote}},
-                { new: true }
+                { returnDocument: 'after' }
             )
         }
     } else {
@@ -401,11 +401,11 @@ app.put("/comments/vote", authenticate, async (req, res) => {
         if (vote === 1) {
             comment=await Comment.findByIdAndUpdate(id, {
                 $inc: { upvotes: 1 }
-            },{ new: true });
+            },{ returnDocument: 'after' });
         } else {
             comment=await Comment.findByIdAndUpdate(id, {
                 $inc: { downvotes: 1 }
-            },{ new: true });
+            },{ returnDocument: 'after' });
         }
     }
     if (!comment) {
