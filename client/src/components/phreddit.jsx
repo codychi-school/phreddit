@@ -271,8 +271,8 @@ function Header() {
             })
           }
         }}/>
-        <button id="postButton" onClick={()=>{
-            if(user!=="Guest")setView("NewPost")
+        <button id="postButton" disabled={user==="Guest"}onClick={()=>{
+            setView("NewPost")
         }}
           className={view==="NewPost"?"active-link":""}>Create Post</button>
         <button id="userButton" onClick={()=>{
@@ -316,8 +316,8 @@ function NavBar() {
       className={isActive ? "active-link" : ""}>Home</a>
       <hr/>
       <h2>Communities</h2>
-      <button id="createCommunity" onClick={()=>{
-        if(user!=="Guest")setView("NewCommunity")
+      <button id="createCommunity" disabled={user==="Guest"} onClick={()=>{
+        setView("NewCommunity")
     }}
         className={view==="NewCommunity"?"active-link":""}>Create Community</button>
       <Communities />
@@ -572,12 +572,12 @@ function Post({ post, community, view, setView }) {
         Views: {post.views} | Comments: {post.commentCount}
       </div>
 
-      <button
+      {user!=="Guest"&&<button
         className="commentButton"
         onClick={() => {setView(post._id);}}
       >
         Add a comment
-      </button>
+      </button>}
       <CommentList
         commentIDs={post.directCommentIDs}
         level={0}
@@ -630,7 +630,7 @@ function Comment({ comment, level }) {
         {comment.commentedBy} | <Timestamp d={comment.commentedDate}/>
       </div>
       <div>{renderWithLinks(comment.content)}</div>
-      <button className="replyButton" onClick={()=>{setView(comment._id);}}>Reply</button>
+      {user!=="Guest"&&<button className="replyButton" onClick={()=>{setView(comment._id);}}>Reply</button>}
       <CommentList
         commentIDs={comment.commentIDs}
         level={level + 1}
