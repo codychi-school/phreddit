@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 
-export default function VoteButtons({ model, id, reputation = 0, onVote }) {
-  const [currentReputation, setCurrentReputation] = useState(reputation);
+export default function VoteButtons({ model, id, upVotes=0, downVotes=0, user }) {
+  const [upvote, setUpvote] = useState(upVotes);
+  const [downvote, setDownvote] = useState(downVotes);
   const [userVote, setUserVote] = useState(null);
-
+  const [loading, setLoading] = useState(false);
   const endpointModel =
     model?.toLowerCase() === 'post'
       ? 'posts'
@@ -13,8 +14,9 @@ export default function VoteButtons({ model, id, reputation = 0, onVote }) {
       : `${model?.toLowerCase()}s`;
 
   const handleVote = async (voteType) => {
+    if(loading) return;
     const value = voteType === 'up' ? 1 : -1;
-    if (userVote === voteType) return;
+    setLoading(true);
 
     try {
       const res = await axios.put(`http://127.0.0.1:8000/${endpointModel}/vote`, {
@@ -22,30 +24,34 @@ export default function VoteButtons({ model, id, reputation = 0, onVote }) {
         vote: value,
       });
 
-      const updatedReputation = res.data.reputation;
-      setCurrentReputation(updatedReputation);
+      setUpvote(res.data.upvotes);
+      setDownvote(res.data.downvotes);
       setUserVote(voteType);
-      if (onVote) onVote(updatedReputation);
     } catch (err) {
       console.error('Vote failed', err);
+    } finally {
+        setLoading(false);
     }
   };
 
   return (
     <div className="vote-buttons">
+      <span>{upvote}</span>
       <button
         onClick={() => handleVote('up')}
+        disabled={loading}
         className={userVote === 'up' ? 'vote-active' : ''}
       >
         ▲
       </button>
-      <span>{currentReputation}</span>
       <button
         onClick={() => handleVote('down')}
+        disabled={loading}
         className={userVote === 'down' ? 'vote-active' : ''}
       >
         ▼
       </button>
+      <span>{downvote}</span>
     </div>
   );
 }

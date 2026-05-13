@@ -98,16 +98,9 @@ app.post("/users", async (req, res)=> {
       return;
     }
     const hashedPassword = await bcrypt.hash(newUser.password, 10);
-    const newUser1 = new User({
-        firstName:newUser.firstName,
-        lastName:newUser.lastName,
-        displayName:newUser.displayName,
-        email:newUser.email,
-        password: hashedPassword,
-        communities:newUser.communities,
-        posts:[]
-    });
-    const result = await newUser1.save();
+    newUser.password= hashedPassword;
+    console.log(newUser.voted);
+    const result = await newUser.save();
     const users = await User.find();
     res.json(users);
 });
@@ -137,7 +130,11 @@ app.post("/login", async (req,res)=> {
         email: user.email,
         displayName: user.displayName,
         isAdmin: user.admin || false,
-        posts: user.posts
+        voted: user.voted,
+        communitiesCreated: user.communitiesCreated,
+        communitiesJoined: user.communitiesJoined,
+        posts: user.posts,
+        comments: user.comments
     };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
     res.cookie('token', token, {
@@ -297,14 +294,59 @@ app.put("/posts/views", async(req,res)=>{
 
 app.put("/posts/vote", authenticate, async (req, res) => {
     const { id, vote } = req.body;
-    if (![1, -1].includes(vote)) {
-      return res.status(400).json({ error: "Invalid vote value" });
+    const user = await User.findById(req.user.userId);
+    const voted = user.voted.find(i => i.item.toString()===id);
+    let post;
+    if (voted) {
+        if(voted.value===vote) {
+            await User.findByIdAndUpdate(
+                req.user.userId,
+                {$pull: {voted:{item:id}}}
+            )
+            if (vote === 1) {
+                post=await Post.findByIdAndUpdate(id, {
+                    $inc: { upvotes: -1 }
+                },{ new: true });
+            } else {
+                post=await Post.findByIdAndUpdate(id, {
+                    $inc: { downvotes: -1 }
+                },{ new: true });
+            }
+        } else {
+            await User.findOneAndUpdate(
+                {
+                    _id: req.user.userId,
+                    "voted.item": id
+                },
+                {$set: {"voted.$.value":vote}}
+            )
+            post=await Post.findByIdAndUpdate(
+                id,
+                {$inc: {upvotes: vote, downvotes: -vote}},
+                { new: true }
+            )
+        }
+    } else {
+        await User.findByIdAndUpdate(
+            req.user.userId,
+            {$push: {
+                voted: {
+                    item: id,
+                    itemModel: "Post",
+                    value: vote
+                }
+            }}
+        )
+        if (vote === 1) {
+            post=await Post.findByIdAndUpdate(id, {
+                $inc: { upvotes: 1 }
+            },{ new: true });
+        } else {
+            post=await Post.findByIdAndUpdate(id, {
+                $inc: { downvotes: 1 }
+            },{ new: true });
+        }
     }
-    const post = await Post.findByIdAndUpdate(
-      id,
-      { $inc: { reputation: vote } },
-      { new: true }
-    );
     if (!post) {
       return res.status(404).json({ error: "Post not found" });
     }
@@ -313,14 +355,59 @@ app.put("/posts/vote", authenticate, async (req, res) => {
 
 app.put("/comments/vote", authenticate, async (req, res) => {
     const { id, vote } = req.body;
-    if (![1, -1].includes(vote)) {
-      return res.status(400).json({ error: "Invalid vote value" });
+    const user = await User.findById(req.user.userId);
+    const voted = user.voted.find(i => i.item.toString()===id);
+    let comment;
+    if (voted) {
+        if(voted.value===vote) {
+            await User.findByIdAndUpdate(
+                req.user.userId,
+                {$pull: {voted:{item:id}}}
+            )
+            if (vote === 1) {
+                comment=await Comment.findByIdAndUpdate(id, {
+                    $inc: { upvotes: -1 }
+                },{ new: true });
+            } else {
+                comment=await Comment.findByIdAndUpdate(id, {
+                    $inc: { downvotes: -1 }
+                },{ new: true });
+            }
+        } else {
+            await User.findOneAndUpdate(
+                {
+                    _id: req.user.userId,
+                    "voted.item": id
+                },
+                {$set: {"voted.$.value":vote}}
+            )
+            comment=await Comment.findByIdAndUpdate(
+                id,
+                {$inc: {upvotes: vote, downvotes: -vote}},
+                { new: true }
+            )
+        }
+    } else {
+        await User.findByIdAndUpdate(
+            req.user.userId,
+            {$push: {
+                voted: {
+                    item: id,
+                    itemModel: "Comment",
+                    value: vote
+                }
+            }}
+        )
+        if (vote === 1) {
+            comment=await Comment.findByIdAndUpdate(id, {
+                $inc: { upvotes: 1 }
+            },{ new: true });
+        } else {
+            comment=await Comment.findByIdAndUpdate(id, {
+                $inc: { downvotes: 1 }
+            },{ new: true });
+        }
     }
-    const comment = await Comment.findByIdAndUpdate(
-      id,
-      { $inc: { reputation: vote } },
-      { new: true }
-    );
     if (!comment) {
       return res.status(404).json({ error: "Comment not found" });
     }

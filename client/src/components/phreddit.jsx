@@ -183,8 +183,8 @@ function Register(props) {
         alert("Passwords do not match");
         return;
       }
-      if(password.contains(first)||password.contains(last)||
-      password.contains(display)||password.contains(email.substring(0, email.indexOf('@')))) {
+      if(password.includes(first)||password.includes(last)||
+      password.includes(display)||password.includes(email.substring(0, email.indexOf('@')))) {
         alert("Password contains sensitive information");
         return;
       }
@@ -531,15 +531,15 @@ function Posts(props) {
       .map((post) => {
         const community = props.communities.find(c => c.postIDs.includes(post._id));
         return (
-          <div key={post._id} className="post" onClick={() => {props.setView("p"+post._id);}}>
+          <div key={post._id}>
             <VoteButtons
               model="Post"
               id={post._id}
-              reputation={post.reputation}
-              onVote={(newRep) => {
-                props.setPosts(props.posts.map(p => p._id === post._id ? {...p, reputation: newRep} : p));
-              }}
+              upVotes={post.upvotes}
+              downVotes={post.downvotes}
+              user={props.user}
             />
+            <div className='post' onClick={() => {props.setView("p"+post._id);}}>
             <div className="post-meta">
               {community?.name || "Unknown"} | {post.postedBy} | <Timestamp d={post.postedDate}/>
             </div>
@@ -556,6 +556,7 @@ function Posts(props) {
             </div>
             <div className="post-stats">
               Views: {post.views} | Comments: {props.comments.length>0&&post.commentCount}
+            </div>
             </div>
           </div>
         );
@@ -596,10 +597,8 @@ function Post(props) {
       <VoteButtons
         model="Post"
         id={props.post._id}
-        reputation={props.post.reputation}
-        onVote={(newRep) => {
-          props.setPosts(props.posts.map(p => p._id === props.post._id ? {...p, reputation: newRep} : p));
-        }}
+        upVotes={props.post.upvotes}
+        downVotes={props.post.downvotes}
       />
 
       <h2 className="post-title">
@@ -668,10 +667,8 @@ function Comment({ comment, level, comments, setComments, view, setView}) {
       <VoteButtons
         model="Comment"
         id={comment._id}
-        reputation={comment.reputation}
-        onVote={(newRep) => {
-          setComments(comments.map(c => c._id === comment._id ? {...c, reputation: newRep} : c));
-        }}
+        upVotes={comment.upvotes}
+        downVotes={comment.downvotes}
       />
       <div>
         {comment.commentedBy} | <Timestamp d={comment.commentedDate}/>

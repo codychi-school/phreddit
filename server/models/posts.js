@@ -34,10 +34,13 @@ const postSchema = new mongoose.Schema({
     required: true,
     default: 0
   },
-  reputation: {
+  upvotes: {
     type: Number,
-    required: true,
     default: 0
+  },
+  downvotes: {
+    type: Number,
+    default:0
   },
   directCommentIDs: [{
     type: mongoose.Schema.Types.ObjectId,

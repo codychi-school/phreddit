@@ -48,15 +48,31 @@ const userSchema = mongoose.Schema ({
         type: mongoose.Schema.Types.ObjectId,
         ref: "Community"
     }],
-    posts:[{
-        post: {
+    voted:[{
+        itemModel: {
+            type: String,
+            enum: ["Post", "Comment"]
+        },
+        item: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: "Post"
+            refPath: "itemModel"
         },
         value: {
             type: Number,
             default: 0
         }
+    }],
+    communitiesCreated:[{
+        type: mongoose.Schema.Types.ObjectId,
+        ref:"Communities"
+    }],
+    posts:[{
+        type: mongoose.Schema.Types.ObjectId,
+        ref:"Post"
+    }],
+    comments:[{
+        type: mongoose.Schema.Types.ObjectId,
+        ref:"Comment"
     }],
     admin: {
         type: Boolean,
@@ -69,6 +85,11 @@ const userSchema = mongoose.Schema ({
         default: function() {
             return this.admin?1000:100;
         }
+    },
+    joined: {
+        type: Date,
+        required:true,
+        default: Date.now()
     }
 });
 module.exports = mongoose.model("User", userSchema);

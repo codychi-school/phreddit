@@ -30,10 +30,13 @@ const commentSchema = new mongoose.Schema({
     required: true,
     default: Date.now
   },
-  reputation: {
+  upvotes: {
     type: Number,
-    required: true,
     default: 0
+  },
+  downvotes: {
+    type: Number,
+    default:0
   },
   url: String
 });
