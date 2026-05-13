@@ -68,6 +68,7 @@ export default function Phreddit() {
     const selectedPost = posts.find(p => p._id === view);
     const selectedCommunity = communities.find(c=>c._id===view);
     const selectedComment = comments.find(c=>c._id===view);
+    console.log(user);
   return (
     <>
       {(!user)&&(view==="Welcome"||view==="")&&<Welcome />}
@@ -458,7 +459,7 @@ function Content() {
         </div>}
       </div>
       
-      {(view===""||selectedCommunity)&&<Posts sortMode={sortMode} />}
+      {(view===""||selectedCommunity)&&<Posts sortMode={sortMode} postsToShow={selectedCommunity ? posts.filter(p => selectedCommunity.postIDs.includes(p._id)) : posts} />}
       {selectedPost &&(() => {
         const community = communities.find(c => c.postIDs.includes(selectedPost._id));
         return (
@@ -502,11 +503,12 @@ function getPostActivityDate(post, comments) {
   return latest;
 };
 
-function Posts({ sortMode }) {
+function Posts({ sortMode, postsToShow }) {
     const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, comments, setComments, 
       search, setSearch, view, setView, user, setUser, users, setUsers } = usePhreddit();
   const selectedCommunity = communities.find(c=>c._id===view);
-  const sortedPosts = sortPosts(posts, communities, user, comments, sortMode);
+  const effectivePosts = postsToShow || posts;
+  const sortedPosts = sortPosts(effectivePosts, communities, user, comments, sortMode);
   
   const firstNonJoinedIndex = sortedPosts.findIndex(
     post => !isJoinedPost(post, communities, user)
@@ -515,7 +517,7 @@ function Posts({ sortMode }) {
   return (
     <div id="posts">
       <hr />
-      <div id="postCount">{posts.length} posts</div>
+      <div id="postCount">{effectivePosts.length} posts</div>
       {selectedCommunity && (
         <div id="memberCount">{selectedCommunity.memberCount} members</div>
       )}
@@ -703,13 +705,21 @@ function Comment({ comment, level }) {
 }
 
 function NewPost() {
-  const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, view, setView } = usePhreddit();
-  const [community, setCommunityState] = useState(communities[0]?.name || "");
+  const { posts, setPosts, communities, setCommunity, linkFlairs, setLinkFlairs, view, setView, user, setUser } = usePhreddit();
+  const sortedCommunities = [...communities].sort((a, b) => {
+    const userIsLoggedIn = user !== "Guest" && Array.isArray(user.communities);
+    if (!userIsLoggedIn) return 0;
+    const aJoined = user.communities.includes(a._id);
+    const bJoined = user.communities.includes(b._id);
+    if (aJoined && !bJoined) return -1;
+    if (!aJoined && bJoined) return 1;
+    return 0;
+  });
+  const [community, setCommunityState] = useState(sortedCommunities[0]?.name || "");
   const [title, setTitle] = useState("");
   const [flair, setFlair] = useState("");
   const [newFlair, setNewFlair] = useState("");
   const [content, setContent] = useState("");
-  const [username, setUsername] = useState("");
   const handlePost = async () => {
     if (!title) {
       alert("Title is required.");
@@ -721,10 +731,6 @@ function NewPost() {
     }
     if (!content) {
       alert("Post content required.");
-      return;
-    }
-    if (!username) {
-      alert("Username required.");
       return;
     }
     if (newFlair.length>30) {
@@ -760,7 +766,6 @@ function NewPost() {
       title,
       content: hyperlinks,
       linkFlairID: finalFlairID,
-      postedBy: username,
       postedDate: new Date(),
       directCommentIDs: [],
       commentIDs: [],
@@ -770,15 +775,11 @@ function NewPost() {
     try {
       const res = await axios.post("http://127.0.0.1:8000/posts", newPost);
       setPosts(sortByNewest(res.data.posts));
-      savedPostID=res.data.savedPostID;
-    } catch(err) {
-      console.log(err);
-    }
-
-    
-    try{
-      const res = await axios.put("http://127.0.0.1:8000/communities", {communityID:com._id, id:savedPostID});
-      setCommunity(res.data);
+      savedPostID = res.data.savedPostID;
+      const res1 = await axios.put("http://127.0.0.1:8000/communities", {communityID:com._id, id:savedPostID});
+      setCommunity(res1.data);
+      const u = await axios.get("http://127.0.0.1:8000/me");
+      setUser(u.data);
     } catch(err) {
       console.log(err);
     }
@@ -793,7 +794,7 @@ function NewPost() {
       value={community}
       onChange={(e) => setCommunityState(e.target.value)}
       >
-        {communities.map(c => 
+        {sortedCommunities.map(c => 
           <option key={c._id}>{c.name}</option>
         )}
       </select>
@@ -822,11 +823,6 @@ function NewPost() {
       value={content}
       onChange={(e) => setContent(e.target.value)}></textarea>
 
-      <label>Username*</label>
-      <input id="postUser"
-      value={username}
-      onChange={(e) => setUsername(e.target.value)}/>
-
       <button id="submitPostBtn" onClick={handlePost}>Submit Post</button>
     </div>
     </>
@@ -837,7 +833,6 @@ function NewCommunity() {
   const { communities, setCommunity, view, setView, user, setUser } = usePhreddit();
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
-  const [username, setUsername] = useState("");
   const handleCommunity = async () => {
     if (!name) {
       alert("Community name is required.");
@@ -866,12 +861,14 @@ function NewCommunity() {
     try {
       const res = await axios.post("http://127.0.0.1:8000/communities", newCommunity)
       setCommunity(res.data);
+      const com = res.data.find(c=>c.name===name);
+      setView(com._id);
       const u = await axios.get("http://127.0.0.1:8000/me");
-      setUser(u);
+      setUser(u.data);
     } catch(err) {
       alert(err);
     }
-    setView("");
+    
   }
   return (
     <>
@@ -895,10 +892,9 @@ function NewCommunity() {
 }
 
 function NewComment() {
-  const { posts, setPosts, comments, setComments, view, setView } = usePhreddit();
+  const { posts, setPosts, comments, setComments, view, setView, user, setUser } = usePhreddit();
 
   const [content, setContent] = useState("");
-  const [username, setUsername] = useState("");
   const selectedPost = posts.find(p => p._id === view);
   const selectedComment = comments.find(c=>c._id===view);
   let postA;
@@ -912,10 +908,6 @@ function NewComment() {
       alert("Content must be under 500 characters");
       return;
     }
-    if(!username) {
-      alert("Username is required");
-      return;
-    }
     const hyperlinks = checkHyperLink(content);
     if(hyperlinks==="") return;
     const newComment = {
@@ -923,7 +915,6 @@ function NewComment() {
       parentModel: selectedPost ? "Post" : "Comment",
       content: hyperlinks,
       commentIDs: [],
-      commentedBy: username,
       commentedDate: new Date()
     };
     let savedCommentID;
@@ -932,6 +923,8 @@ function NewComment() {
       const comments = res.data.comments;
       savedCommentID = res.data.savedCommentID;
       setComments(comments);
+      const u = await axios.post("http://127.0.0.1:8000/me");
+      setUser(u.data);
     } catch (err) {
       console.log(err);
     }
@@ -962,9 +955,6 @@ function NewComment() {
         <h2>Add Comment</h2>
         <label>Content*</label>
         <textarea id="commentContent" value={content} onChange={(e)=>{setContent(e.target.value)}}></textarea>
-
-        <label>Username*</label>
-        <input id="commentUser" value={username} onChange={(e)=>{setUsername(e.target.value)}}/>
 
         <button id="submitCommentBtn" onClick={handleComment}>Submit Comment</button>
     </div>
