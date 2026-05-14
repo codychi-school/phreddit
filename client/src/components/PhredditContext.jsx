@@ -81,6 +81,15 @@ export const PhredditProvider = ({ children }) => {
       });
   }, []);
 
+  useEffect(() => {
+    axios.get("http://127.0.0.1:8000/users")
+      .then(res => {
+        setUsers(res.data);
+      })
+      .catch(() => {
+        setUsers(null);
+      });
+  }, []);
   const value = {
     posts,
     setPosts,

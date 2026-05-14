@@ -28,7 +28,7 @@ export default function VoteButtons({ model, id, upVotes=0, downVotes=0, user, s
       setDownvote(res.data.downvotes);
       setUserVote(voteType);
     } catch (err) {
-      console.error('Vote failed', err);
+      alert(err.response.data.error);
     } finally {
         setLoading(false);
     }

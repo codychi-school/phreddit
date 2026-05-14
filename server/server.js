@@ -71,6 +71,19 @@ app.get("/users", authenticate, async (req, res) => {
     const users = await User.find();
     res.json(sanitizeUsers(users));
 });
+
+app.get("/user/:id", authenticate, async (req, res) => {
+    try {
+        const userDoc = await User.findById(req.params.id);
+        if (!userDoc) {
+            return res.status(404).json({ error: "User not found" });
+        }
+        res.json(sanitizeUser(userDoc));
+    } catch (err) {
+        res.status(400).json({ error: "Failed to fetch user" });
+    }
+});
+
 app.post("/users", async (req, res)=> {
     const newUser = new User(req.body);
     if(!newUser.firstName) {
@@ -650,9 +663,13 @@ app.delete("/community", authenticate, async (req, res) => {
 
 app.delete("/user", authenticate, async (req, res) => {
     try {
-        const targetUser = req.body;
-        if (targetUser.admin) {
-            return res.status(400).json({error: "Cannot delete admin users"});
+        const targetUserId = req.body._id;
+        if (!req.user.admin) {
+            return res.status(400).json({error: "Not permitted to delete"});
+        }
+        const targetUser = await User.findById(targetUserId);
+        if (!targetUser) {
+            return res.status(404).json({error: "User not found"});
         }
         for (const cId of targetUser.communitiesCreated) {
             const community = await Community.findById(cId);
@@ -681,7 +698,7 @@ app.delete("/user", authenticate, async (req, res) => {
         for (const cId of targetUser.comments) {
             await Comment.findByIdAndDelete(cId);
         }
-        await User.findByIdAndDelete(targetUser._id);
+        await User.findByIdAndDelete(targetUserId);
         const users = await User.find();
         const communities = await Community.find();
         const posts = await Post.find();

@@ -10,7 +10,6 @@
 */
 const mongoose = require('mongoose');
 const UserModel = require('./models/users');
-const RefreshTokenModel = require('./models/refreshtokens');
 const CommunityModel = require('./models/communities');
 const PostModel = require('./models/posts');
 const CommentModel = require('./models/comments');
@@ -30,6 +29,23 @@ const adminPassword = userArgs[2];
 mongoose.connect(mongoDB);
 let db = mongoose.connection;
 db.on('error', console.error.bind(console, 'MongoDB connection error:'));
+
+function createUser(userObj) {
+    let newUser = new UserModel({
+    firstName: userObj.firstName,
+    lastName: userObj.lastName,
+    displayName: userObj.displayName,
+    email: userObj.email,
+    password: userObj.password,
+    communities: userObj.communities,
+    voted: userObj.voted,
+    communitiesCreated:userObj.communitiesCreated,
+    posts:userObj.posts,
+    comments:userObj.comments,
+    admin: userObj.admin
+    });
+    return newUser.save();
+}
 
 function createLinkFlair(linkFlairObj) {
     let newLinkFlairDoc = new LinkFlairModel({
@@ -78,17 +94,53 @@ function createCommunity(communityObj) {
 }
 
 async function initializeDB() {
+    await UserModel.deleteMany({});
+    await CommunityModel.deleteMany({});
+    await PostModel.deleteMany({});
+    await CommentModel.deleteMany({});
+    await LinkFlairModel.deleteMany({});
+
     const hashedPassword = await bcrypt.hash(adminPassword, 10);
-    const adminUser = new UserModel({
+    const adminEmail = adminUsername.includes('@') ? adminUsername : `${adminUsername}@phreddit.com`;
+    const adminDisplayName = adminUsername.includes('@') ? adminUsername.split('@')[0] : adminUsername;
+    await createUser({
         firstName: 'Admin',
         lastName: 'User',
-        displayName: adminUsername,
-        email: adminUsername,
+        displayName: adminDisplayName,
+        email: adminEmail,
         communities: [],
-        posts:[],
+        posts: [],
+        comments: [],
+        voted: [],
+        communitiesCreated: [],
         password: hashedPassword,
         admin: true
     });
+
+    const standardPassword = await bcrypt.hash('PhredditUser2026!', 10);
+    const sampleUsers = [
+        { firstName: 'Rollo', lastName: 'Wilkins', displayName: 'rollo', email: 'rollo@phreddit.com' },
+        { firstName: 'Shemp', lastName: 'Howard', displayName: 'shemp', email: 'shemp@phreddit.com' },
+        { firstName: 'Cat', lastName: 'Lady', displayName: 'catlady13', email: 'catlady13@phreddit.com' },
+        { firstName: 'Astyanax', lastName: 'Jones', displayName: 'astyanax', email: 'astyanax@phreddit.com' },
+        { firstName: 'Truck', lastName: 'Nutz', displayName: 'trucknutz69', email: 'trucknutz69@phreddit.com' },
+        { firstName: 'Marcus', lastName: 'Aurelius', displayName: 'MarcoArelius', email: 'marcoarelius@phreddit.com' },
+        { firstName: 'Out', lastName: 'Truth', displayName: 'outtheretruth47', email: 'outtheretruth47@phreddit.com' },
+        { firstName: 'Big', lastName: 'Feet', displayName: 'bigfeet', email: 'bigfeet@phreddit.com' }
+    ];
+
+    for (const userInfo of sampleUsers) {
+        await createUser({
+            ...userInfo,
+            password: standardPassword,
+            communities: [],
+            voted: [],
+            communitiesCreated: [],
+            posts: [],
+            comments: [],
+            admin: false
+        });
+    }
     // link flair objects
     const linkFlair1 = { // link flair 1
         content: 'The jerkstore called...'
@@ -226,7 +278,40 @@ async function initializeDB() {
     communityRef2.postIDs = [postRef2._id];
     await communityRef1.save();
     await communityRef2.save();
-    
+
+    await UserModel.findOneAndUpdate({ displayName: 'trucknutz69' }, {
+        $push: {
+            communities: communityRef1._id,
+            posts: postRef1._id,
+            comments: [comment1._id, comment2._id]
+        }
+    });
+    await UserModel.findOneAndUpdate({ displayName: 'MarcoArelius' }, {
+        $push: {
+            communities: communityRef2._id,
+            posts: postRef2._id,
+            comments: [comment4._id]
+        }
+    });
+    await UserModel.findOneAndUpdate({ displayName: 'shemp' }, {
+        $push: { communities: communityRef1._id, comments: [comment1._id] }
+    });
+    await UserModel.findOneAndUpdate({ displayName: 'astyanax' }, {
+        $push: { communities: [communityRef1._id, communityRef2._id], comments: [comment2._id, comment4._id] }
+    });
+    await UserModel.findOneAndUpdate({ displayName: 'rollo' }, {
+        $push: { communities: communityRef1._id, comments: [comment3._id] }
+    });
+    await UserModel.findOneAndUpdate({ displayName: 'catlady13' }, {
+        $push: { communities: communityRef1._id }
+    });
+    await UserModel.findOneAndUpdate({ displayName: 'outtheretruth47' }, {
+        $push: { communities: communityRef2._id, comments: [comment6._id] }
+    });
+    await UserModel.findOneAndUpdate({ displayName: 'bigfeet' }, {
+        $push: { communities: communityRef2._id, comments: [comment5._id, comment7._id] }
+    });
+
     if (db) {
         db.close();
     }

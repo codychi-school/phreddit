@@ -256,7 +256,7 @@ function Login() {
     }
     return (
     <>
-    <div id="registerForm">
+    <div id="loginForm">
       <h2>Login</h2>
       <label>Email*</label>
       <input id="email"
@@ -322,6 +322,7 @@ function Header() {
         {user!=="Guest"&&<button id="logout" onClick={async ()=>{
             await axios.post("http://127.0.0.1:8000/logout");
             setUser();
+            setView("Welcome");
         }}>Log Out</button>}
       </div>
     </>
@@ -371,12 +372,22 @@ function UserProfile() {
   const [editingItem, setEditingItem] = useState(null);
   const [editingType, setEditingType] = useState(null);
   const [viewedUser, setViewedUser] = useState(user);
-  const [deleteConfirm, setDeleteConfirm] = useState(null);
   
-  const userCommunities = communities.filter(c => viewedUser.communitiesCreated.includes(c._id));
-  const userPosts = posts.filter(p => viewedUser.posts.includes(p._id));
-  const userComments = comments.filter(c => viewedUser.comments.includes(c._id));
-  const nonAdminUsers = users.filter(u => !u.admin);
+  const handleViewUser = async (u) => {
+    try {
+      const res = await axios.get(`http://127.0.0.1:8000/user/${u._id}`);
+      setViewedUser(res.data);
+    } catch (err) {
+      console.log(err);
+      setViewedUser(u);
+    }
+  };
+  
+  const userCommunities = communities.filter(c => viewedUser.communitiesCreated?.includes(c._id));
+  const userPosts = posts.filter(p => viewedUser.posts?.includes(p._id));
+  const userComments = comments.filter(c => viewedUser.comments?.includes(c._id));
+  let nonAdminUsers;
+  if(user.admin) nonAdminUsers=users.filter(u => !u.admin);
   return (
     <>
     <div id="userPage">
@@ -411,7 +422,7 @@ function UserProfile() {
           <button className={listing==="Comment"?"active-link":""} onClick={()=>{
             setListing("Comment");
           }}>Comment</button>
-          {user.admin&&<button className={listing==="Users"?"active-link":""} onClick={()=>{
+          {viewedUser.admin&&<button className={listing==="Users"?"active-link":""} onClick={()=>{
             setListing("Users");
           }}>Users</button>}
         </div>
@@ -423,9 +434,11 @@ function UserProfile() {
                 setEditingType("Community");
               }}>{community.name}</a>
               <button onClick={async ()=>{
-                const res = await axios.delete("http://127.0.0.1:8000/community", {data:community});
-                setUser(res.data.user);
-                setCommunity(res.data.communities);
+                if(confirm("Are you sure you want to delete this community ")){
+                  const res = await axios.delete("http://127.0.0.1:8000/community", {data:community});
+                  setUser(res.data.user);
+                  setCommunity(res.data.communities);
+                }
               }}>Delete</button>
             </div>
           ))}
@@ -439,9 +452,11 @@ function UserProfile() {
                 setEditingType("Post");
               }}>{post.title}</h2>
               <button onClick={async ()=>{
-                const res = await axios.delete("http://127.0.0.1:8000/post", {data:post});
-                setUser(res.data.user);
-                setPosts(res.data.posts);
+                if(confirm("Are you sure you want to delete this post")){
+                  const res = await axios.delete("http://127.0.0.1:8000/post", {data:post});
+                  setUser(res.data.user);
+                  setPosts(res.data.posts);
+                }
               }}>Delete</button>
             </div>
           ))}
@@ -455,23 +470,29 @@ function UserProfile() {
                 setEditingType("Comment");
               }}>{comment.content}</div>
               <button onClick={async ()=>{
-                const res = await axios.delete("http://127.0.0.1:8000/comment", {data:comment});
-                setUser(res.data.user);
-                setComments(res.data.comments);
+                if(confirm("Are you sure you want to delete this comment")) {
+                  const res = await axios.delete("http://127.0.0.1:8000/comment", {data:comment});
+                  setUser(res.data.user);setComments(res.data.comments);
+                }
               }}>Delete</button>
             </div>
           ))}
         </div>}
         {editingItem && editingType==="Comment" && <NewComment commentToEdit={editingItem} onClose={()=>{ setEditingItem(null); setEditingType(null); }} />}
-        {listing==="Users"&&<div id="users">
+        {viewedUser.admin&&listing==="Users"&&<div id="users">
           {nonAdminUsers.map((u)=> (
             <div key={u._id} className="profile-row">
-              <a onClick={() => setViewedUser(u)}>{u.displayName}</a>
+              <a onClick={() => handleViewUser(u)}>{u.displayName}</a>
               <span>{u.email}</span>
               <span>Reputation: {u.reputation}</span>
-              <button onClick={() => {
+              <button onClick={async () => {
                 if(confirm("Are you sure you want to delete the user?")) {
-
+                  const res = await axios.delete("http://127.0.0.1:8000/user", { data: u });
+                  setUsers(res.data.users);
+                  setCommunity(res.data.communities);
+                  setPosts(res.data.posts);
+                  setComments(res.data.comments);
+                  setViewedUser(user);
                 }
               }}>Delete</button>
             </div>
@@ -804,7 +825,7 @@ function Comment({ comment, level }) {
         user={user}
         setUser={setUser}
         users={users}
-        setUser={setUsers}
+        setUsers={setUsers}
       />
       <div>
         {comment.commentedBy} | <Timestamp d={comment.commentedDate}/>
