@@ -13,26 +13,14 @@ const User = require("./models/users");
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 
-const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_SECRET = process.env.JWT_SECRET || "defaultsecret";
 
-const validEmail = (email) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-};
-
-const sanitizeUser = (user) => {
-  if (!user) return null;
-  const obj = user.toObject ? user.toObject() : { ...user };
-  delete obj.password;
-  return obj;
-};
-
-const sanitizeUsers = (users) => {
-  return users.map((user) => sanitizeUser(user));
-};
+const { validEmail, sanitizeUser, sanitizeUsers, postMatchesSearch, commentContainsTerm } = require("./helpers");
 
 const mongoose = require("mongoose");
 
-mongoose.connect("mongodb://127.0.0.1:27017/phreddit")
+const mongoURI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/phreddit";
+mongoose.connect(mongoURI)
 .then(() => {
   console.log("MongoDB connected");
 })
@@ -307,10 +295,17 @@ app.post("/posts", authenticate, async(req,res)=>{
       res.status(400).json({error:"Post content required."});
       return;
     }
+    if (!newPost.community) {
+      res.status(400).json({error:"Community is required."});
+      return;
+    }
     newPost.postedBy = req.user.displayName;
     const result = await newPost.save();
     await User.findByIdAndUpdate(req.user._id,
         {$push:{posts:result._id}}
+    );
+    await Community.findByIdAndUpdate(result.community,
+        {$push:{postIDs:result._id}}
     );
     const posts = await Post.find();
     res.json({
@@ -345,17 +340,25 @@ app.put("/posts/views", async(req,res)=>{
 app.delete("/post", authenticate, async (req, res) => {
     try {
         const post = req.body;
-        for(const c of post.commentIDs) {
+        const postDoc = await Post.findById(post._id);
+        if (!postDoc) {
+            return res.status(404).json({ error: "Post not found" });
+        }
+        for(const c of postDoc.commentIDs) {
             await Comment.findByIdAndDelete(c);
         }
-        const user = await User.findByIdAndUpdate(
+        await User.findByIdAndUpdate(
             req.user._id,
-            {$pull: {posts:post._id}},
+            {$pull: {posts:postDoc._id}},
             {returnDocument: "after"}
         )
-        await Post.findByIdAndDelete(post._id);
+        await Community.findByIdAndUpdate(
+            postDoc.community,
+            {$pull: {postIDs: postDoc._id}}
+        );
+        await Post.findByIdAndDelete(postDoc._id);
         const posts = await Post.find();
-        res.json({user:user, posts:posts});
+        res.json({user:req.user, posts:posts});
     } catch (err) {
         res.status(400).json({error:"Failed to delete post"});
     }
@@ -519,21 +522,6 @@ app.put("/comments/vote", authenticate, async (req, res) => {
     res.json(comment);
 });
 
-function postMatchesSearch(post, terms, comments) {
-  const text = (post.title + " " + post.content).toLowerCase();
-  return terms.some(term => {
-    const regex = new RegExp(`\\b${term}\\b`, "i");
-    return regex.test(text) || post.commentIDs.some(cid => commentContainsTerm(cid, [term], comments));
-  });
-}
-function commentContainsTerm(commentID, terms, comments) {
-  const comment = comments[commentID.toString()];
-  if (!comment) return false;
-  const text = comment.content.toLowerCase();
-  return terms.some(term => new RegExp(`\\b${term}\\b`, "i").test(text) ||
-    comment.commentIDs.some(replyID => commentContainsTerm(replyID, [term], comments))
-  );
-}
 
 app.get("/communities", async (req, res) => {
     try {
@@ -739,4 +727,10 @@ app.put("/comments/:id", authenticate, async (req, res) => {
 
 
 
-app.listen(8000, () => {console.log("Server listening on port 8000...");});
+if (require.main === module) {
+    app.listen(8000, () => {console.log("Server listening on port 8000...");});
+}
+
+module.exports = app;
+
+

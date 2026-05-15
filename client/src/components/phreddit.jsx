@@ -387,7 +387,7 @@ function UserProfile() {
   const userPosts = posts.filter(p => viewedUser.posts?.includes(p._id));
   const userComments = comments.filter(c => viewedUser.comments?.includes(c._id));
   let nonAdminUsers;
-  if(user.admin) nonAdminUsers=users.filter(u => !u.admin);
+  if(user.admin&&users) nonAdminUsers=users.filter(u => !u.admin);
   return (
     <>
     <div id="userPage">
