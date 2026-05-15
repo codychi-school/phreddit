@@ -9,7 +9,7 @@
   "scripts": {
     "test": "npm run test:unit",
     "test:unit": "node --test \"./tests/*.unit.test.js\"",
-    "test:int": "node --test \"./tests/*.int.test.js\"",
+    "test:int": "node --test --test-concurrency=1\"./tests/*.int.test.js\"",
     "start": "node server.js"
   },
   "dependencies": {
