@@ -1,21 +1,4 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/FhRnU_lR)
-# Term Project
-
-Add UML Diagram image files in *images/*
-
 ## Instructions to setup and run project
-Clearly explain the steps required to install and configure necessary packages,
-for both the server and the client, and the sequence of steps required to get
-your application running.
+First, to install the packages, install node.js manually off their website, then go to the terminal and move to the client directory, then run npm install, then move to the server directory and run the same command. Then, manually install mongod and mongosh, and make a dot env file in the server directory with JWT_SECRET= , MONGO_URI=mongodb://127.0.0.1:27017/phreddit, PORT=8000, where you replace JWT_SECRET with the key for json web token. Then, start the database with the command "mongod", then start the server with "nodemon server.js", and the frontend by "npm run dev", then you can access the website by going to the localhost with port 5173 (the default for vite). The database initialization script (which initializes the database) is run by going to the server directory and running node init.js mongodb://127.0.0.1:27017/phreddit, then the name of a new admin account and password of a new admin account.
 
-Make sure to explain how the database initialization script should be run.
-
-Also explain how to run your tests.
-
-In the sections below, list and describe each contribution briefly.
-
-## Team Member 1 Contribution
-<Team Member 1 Name>
-
-## Team Member 2 Contribution
-<Team Member 2 Name>
+To run tests, make sure the database is running, then run npm run test:int to run all unit and integration tests. To run the end to end test, go to the client directory and run "npm run test:" (make sure database, server, and frontend are running).
